@@ -1,5 +1,5 @@
-# SchoolSim Digital – öffentliche Offline-Preview 25
+# SchoolSim Digital – Build 26: öffentlicher 3D-Campus-Test
 
-ZIP entpacken und index.html oder START_WINDOWS.bat / START_MAC.command öffnen. Kein Python erforderlich. Diese Preview verwendet den Sitzplan statt der vollständigen 3D-Welt. Keine externe KI, keine Pocket TTS, kein VR. Lokaler Account ohne Passwort; Export und Löschen im Hauptmenü. Die vollständige 3D-Entwicklung bleibt privat. Keine Originalmodelle oder Modellgewichte enthalten.
+ZIP entpacken; index.html oder START_WINDOWS.bat / START_MAC.command öffnen. Kein Python. Die öffentliche Preview enthält eigene vereinfachte 3D-Geometrie, neun verbundene Bereiche, Kollisionsgrenzen, bewegliche Spielfigur, einfache Schülerdarstellung und die bestehende Offline-Simulation. Bei fehlendem WebGL Sitzplan. Keine privaten Originalmodelle, Motifect-Rohdaten, Modellgewichte, externe KI oder Pocket TTS. Experimentelles WebXR, nicht am Headset getestet. Die detaillierte private Version ist separat.
 
-GitHub Pages: Settings → Pages → Deploy from a branch → main / (root).
+Pages: Settings → Pages → Deploy from a branch → main / (root). Der Downloadbutton lädt das öffentliche Repository als ZIP.
