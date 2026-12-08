@@ -1,0 +1,6 @@
+.handbook{max-width:760px}.handbook nav{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}.handbook nav button{font-size:.82rem;padding:6px 9px}.handbook nav button[aria-current=page]{outline:2px solid #78b7e5}.handbook section{min-height:120px;line-height:1.55}.handbook label{display:block;margin:10px 0}.handbook input[type=radio]{width:auto;margin-right:8px}.handbook .actions{display:flex;flex-wrap:wrap;gap:8px}.handbook p{line-height:1.55}
+#handbookSearch{box-sizing:border-box;width:100%;margin-bottom:4px}#handbookSearchStatus{min-height:1.2em;margin:4px 0}
+
+#portalHint{position:absolute;bottom:15%;left:50%;transform:translateX(-50%);z-index:8;background:#163243;color:#fff;border:1px solid #9dc8eb}#portalHint[hidden]{display:none}
+
+#ball24Action{position:absolute;bottom:22%;left:50%;transform:translateX(-50%);z-index:8;background:#163243;color:#fff}#ball24Action[hidden]{display:none}
