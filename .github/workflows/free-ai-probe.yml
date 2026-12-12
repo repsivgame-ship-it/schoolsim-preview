@@ -1,0 +1,46 @@
+name: Free AI smoke test
+on:
+  push:
+    branches: [qa/free-ai-probe]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Real classroom dialogue (no personal API keys)
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, urllib.request, urllib.error, concurrent.futures
+          routes=[
+            ('BlockRun','https://blockrun.ai/api/v1/chat/completions','nvidia/nemotron-3.5-bolt',None),
+            ('Kilo','https://ai-gateway.kilo.ai/api/v1/chat/completions','meta/muse-ember-1.1:free',None),
+            ('OVH','https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions','gpt-oss-120b',None),
+            ('MLvoca','https://mlvoca.com/api/generate','tinyllama',None),
+            ('AI Horde','https://oai.aihorde.net/v1/chat/completions','koboldcpp/gemma-4-E4B-it','0000000000'),
+            ('UncloseAI','https://hermes.ai.unturf.com/v1/chat/completions','dynamic',None)]
+          msgs=[{'role':'system','content':'Spiele Mila, eine neugierige Schülerin der Klasse 8b. Antworte auf Deutsch in einem kurzen natürlichen Satz.'},{'role':'user','content':'Mila, was hast du bei der Gleichung 2x + 4 = 10 herausbekommen?'}]
+          def probe(r):
+              name,url,model,key=r
+              try:
+                  headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
+                  if key: headers['Authorization']='Bearer '+key
+                  if model=='dynamic':
+                      with urllib.request.urlopen(url.replace('/chat/completions','/models'),timeout=12) as res: model=json.load(res)['data'][0]['id']
+                  body={'model':model,'messages':msgs,'max_tokens':100,'stream':False}
+                  if name=='MLvoca': body={'model':model,'prompt':'\n'.join(m['content'] for m in msgs),'stream':False,'options':{'num_predict':100}}
+                  with urllib.request.urlopen(urllib.request.Request(url,json.dumps(body).encode(),headers),timeout=40) as res: data=json.load(res)
+                  answer=data.get('response') or data['choices'][0]['message']['content']
+                  if not isinstance(answer,str) or not answer.strip(): raise ValueError('empty response')
+                  print(json.dumps({'provider':name,'ok':True,'answer':answer[:500]},ensure_ascii=False),flush=True)
+                  return True
+              except Exception as e:
+                  print(json.dumps({'provider':name,'ok':False,'error':str(e)},ensure_ascii=False),flush=True)
+                  return False
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool: results=list(pool.map(probe,routes))
+          print('Successful providers:',sum(results),'/',len(results))
+          if not any(results): raise SystemExit(1)
+          PY
