@@ -1,46 +1,89 @@
-name: Free AI smoke test
+name: Classroom browser QA (free AI)
 on:
   push:
     branches: [qa/free-ai-probe]
+    paths: ['qa/classroom-browser-test.html', '.github/workflows/free-ai-probe.yml']
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  probe:
+  browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Real classroom dialogue (no personal API keys)
+      - uses: actions/checkout@v4
+      - name: Install browser driver
+        run: npm install --no-save --ignore-scripts playwright
+      - name: Start keyless AI proxy
         shell: bash
         run: |
-          python - <<'PY'
-          import json, urllib.request, urllib.error, concurrent.futures
-          routes=[
-            ('BlockRun','https://blockrun.ai/api/v1/chat/completions','nvidia/nemotron-3.5-bolt',None),
-            ('Kilo','https://ai-gateway.kilo.ai/api/v1/chat/completions','meta/muse-ember-1.1:free',None),
-            ('OVH','https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions','gpt-oss-120b',None),
-            ('MLvoca','https://mlvoca.com/api/generate','tinyllama',None),
-            ('AI Horde','https://oai.aihorde.net/v1/chat/completions','koboldcpp/gemma-4-E4B-it','0000000000'),
-            ('UncloseAI','https://hermes.ai.unturf.com/v1/chat/completions','dynamic',None)]
-          msgs=[{'role':'system','content':'Spiele Mila, eine neugierige Schülerin der Klasse 8b. Antworte auf Deutsch in einem kurzen natürlichen Satz.'},{'role':'user','content':'Mila, was hast du bei der Gleichung 2x + 4 = 10 herausbekommen?'}]
-          def probe(r):
-              name,url,model,key=r
-              try:
-                  headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
-                  if key: headers['Authorization']='Bearer '+key
-                  if model=='dynamic':
-                      with urllib.request.urlopen(url.replace('/chat/completions','/models'),timeout=12) as res: model=json.load(res)['data'][0]['id']
-                  body={'model':model,'messages':msgs,'max_tokens':100,'stream':False}
-                  if name=='MLvoca': body={'model':model,'prompt':'\n'.join(m['content'] for m in msgs),'stream':False,'options':{'num_predict':100}}
-                  with urllib.request.urlopen(urllib.request.Request(url,json.dumps(body).encode(),headers),timeout=40) as res: data=json.load(res)
-                  answer=data.get('response') or data['choices'][0]['message']['content']
-                  if not isinstance(answer,str) or not answer.strip(): raise ValueError('empty response')
-                  print(json.dumps({'provider':name,'ok':True,'answer':answer[:500]},ensure_ascii=False),flush=True)
-                  return True
-              except Exception as e:
-                  print(json.dumps({'provider':name,'ok':False,'error':str(e)},ensure_ascii=False),flush=True)
-                  return False
-          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool: results=list(pool.map(probe,routes))
-          print('Successful providers:',sum(results),'/',len(results))
-          if not any(results): raise SystemExit(1)
+          cat > /tmp/qa-proxy.py <<'PY'
+          import json,re,urllib.request,urllib.error
+          from pathlib import Path
+          from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+          html=Path('qa/classroom-browser-test.html').read_text()
+          routes={r['id']:r for r in json.loads(re.search(r'const providers=(\[.*?\]);',html,re.S).group(1))}
+          class Handler(BaseHTTPRequestHandler):
+              def out(self,status,b,typ='application/json'):
+                  self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+              def do_GET(self):
+                  if self.path!='/':return self.send_error(404)
+                  self.out(200,html.encode(),'text/html; charset=utf-8')
+              def do_POST(self):
+                  p=routes.get(self.path.removeprefix('/api/chat/'))
+                  if not p:return self.send_error(404)
+                  try:
+                      n=int(self.headers['Content-Length'])
+                      if not 0<n<=40000:return self.send_error(413)
+                      body=json.loads(self.rfile.read(n));headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
+                      if p.get('publicToken'):headers['Authorization']='Bearer '+p['publicToken']
+                      if p.get('catalog'):
+                          with urllib.request.urlopen(p['catalog'],timeout=5) as r:body['model']=json.load(r)['data'][0]['id']
+                      with urllib.request.urlopen(urllib.request.Request(p['url'],json.dumps(body).encode(),headers),timeout=max(5,p['timeout']/1000-1)) as r:self.out(r.status,r.read(1000000))
+                  except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
+                  except Exception as e:self.out(502,json.dumps({'error':str(e)}).encode())
+          ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
           PY
+          python /tmp/qa-proxy.py > /tmp/qa-proxy.log 2>&1 &
+      - name: Play the classroom and conduct live pupil dialogue
+        shell: bash
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+            const p=await b.newPage({viewport:{width:1280,height:720}});
+            const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            p.on('response',r=>{if(r.url().includes('/api/chat/'))console.log('HTTP',r.status(),r.url())});
+            await p.goto('http://127.0.0.1:8765',{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>typeof parentChats!=='undefined'&&typeof buildHuman==='function');
+            await p.locator('#classBtn').click();
+            await p.locator('#list button').first().click();
+            async function talk(question){
+              const n=await p.evaluate(()=>selected.history.filter(x=>x.role==='assistant').length);
+              await p.locator('#say').fill(question);await p.locator('#send').click();
+              await p.waitForFunction(n=>!selected.pending&&selected.history.filter(x=>x.role==='assistant').length>n,n,{timeout:150000});
+              const answer=await p.evaluate(()=>selected.history.filter(x=>x.role==='assistant').at(-1));
+              console.log('LIVE_CHAT '+JSON.stringify({question,...answer}));
+              if(!answer.content.trim())throw Error('Empty answer');
+            }
+            await talk('Mila, was hast du bei 2x + 4 = 10 herausbekommen?');
+            await talk('Kannst du mir kurz erklären, wie du gerechnet hast?');
+            await p.screenshot({path:'qa-chat.png'});
+            await p.locator('#panel [data-close]').click();
+            await p.locator('#lessonBtn').click();await p.locator('#parents08').click();
+            await p.locator('#parentOpen').click();await p.locator('#parentQuestion08').fill('Mila hat sich heute gut am Matheunterricht beteiligt. Wie läuft das Lernen zu Hause?');
+            await p.locator('#parentTalk08').click();
+            await p.waitForFunction(()=>document.querySelector('#parentLog08').textContent.includes('Elternteil:'),null,{timeout:150000});
+            console.log('LIVE_PARENT '+await p.locator('#parentLog08').innerText());
+            await p.screenshot({path:'qa-parent.png'});
+            console.log('PAGE_ERRORS '+JSON.stringify(errors));
+            if(errors.length)throw Error(errors.join(';'));
+            await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: classroom-browser-qa
+          path: qa-*.png
