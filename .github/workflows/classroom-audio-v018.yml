@@ -1,0 +1,40 @@
+name: Retrieve CC0 classroom audio
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/classroom-audio-v018.yml']
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch publicly served audio previews from licensed source pages
+        run: |
+          mkdir -p sounds
+          python - <<'PY'
+          import urllib.request,re,html,json,subprocess,pathlib
+          sources=[('chatter',417041,'https://freesound.org/people/okieactor/sounds/417041/'),('quiet',708407,'https://freesound.org/people/Group39/sounds/708407/'),('chairs',148813,'https://freesound.org/people/Vetter%20Balin/sounds/148813/')]
+          ok={}
+          for name,sid,url in sources:
+              try:
+                  def fetch(u):
+                      with urllib.request.urlopen(urllib.request.Request(u,headers={'User-Agent':'Mozilla/5.0'}),timeout=15) as r:return r.read()
+                  page=html.unescape(fetch(url).decode('utf-8','replace')).replace('\\/','/')
+                  urls=re.findall(r'https?://[^"\'\s<>]+/previews/[^"\'\s<>]+',page)
+                  urls=[u for u in urls if re.search(r'/'+str(sid)+r'_',u) and re.search(r'\.(mp3|ogg)(?:$|\?)',u)]
+                  if not urls:raise RuntimeError('No published preview link found')
+                  selected=next((x for x in urls if '-hq.' in x),urls[0])
+                  pathlib.Path('/tmp/sourceaudio').write_bytes(fetch(selected))
+                  subprocess.run(['ffmpeg','-y','-loglevel','error','-i','/tmp/sourceaudio','-t','40','-ac','2','-ar','44100','-c:a','libvorbis','-q:a','5','sounds/'+name+'.ogg'],check=True)
+                  print('DOWNLOADED',name,selected,flush=True);ok[name]={'page':url,'url':selected,'license':'CC0'}
+              except Exception as e: print('FAILED',name,repr(e),flush=True)
+          pathlib.Path('sounds/sources.json').write_text(json.dumps(ok,indent=2))
+          if not ok:raise SystemExit('No downloadable licensed preview')
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: CC0-school-audio
+          path: sounds
