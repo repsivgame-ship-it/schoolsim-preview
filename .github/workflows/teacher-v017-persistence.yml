@@ -1,0 +1,38 @@
+name: Teacher v0.17 persistence regression
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/teacher-v017-persistence.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f31ca5e7efc5e7e56abf1beac9d1addee6173f6b
+          fetch-depth: 0
+      - run: npm install --no-save --ignore-scripts playwright
+      - run: |
+          git show bc51f29453f02b1f23d39ab8ac16a41dfcd682ea:lehrer-simulator/index.html > /tmp/old-v016.html
+          SCHOOLSIM_QA_OLD=/tmp/old-v016.html python lehrer-simulator/speech_gateway17.py > /tmp/qa17-save.log 2>&1 &
+      - name: Verify actual old save in new code
+        run: |
+          mkdir -p qa-output
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});try{const p=await b.newPage({viewport:{width:1280,height:720}}),errors=[];p.on('pageerror',e=>errors.push(String(e)));await p.goto('http://127.0.0.1:8765/old');await p.waitForFunction(()=>typeof classStats16==='function');await p.locator('[data-mode09=offline]').click();await p.evaluate(()=>{students[0].rapport=77;students[0].history.push({role:'user',content:'Frage aus v0.16'},{role:'assistant',content:'Antwort aus v0.16',source:'Lokale Schülersimulation'});schoolData.schedule[0]='Chemie';saveAll12(false)});await p.goto('http://127.0.0.1:8765/');await p.waitForFunction(()=>typeof timetableMenu17==='function');assert(await p.evaluate(()=>students[0].rapport===77&&students[0].history.some(h=>h.content==='Antwort aus v0.16')&&schoolData.week17[0][0]==='Chemie'));await p.locator('[data-mode09=offline]').click();await p.evaluate(()=>{openChat(students[0]);voice=false;return send('Was ist 6 + 7?')});assert(await p.evaluate(()=>selected.history.at(-1)?.source==='Lokale Schülersimulation'));await p.evaluate(()=>{schoolData.week17[1][1]='Physik';saveWeek17();saveAll12(false)});await p.reload();await p.waitForFunction(()=>typeof timetableMenu17==='function');assert(await p.evaluate(()=>students[0].history.some(h=>h.content==='Antwort aus v0.16')&&students[0].history.filter(h=>h.role==='assistant').length>=2&&schoolData.week17[1][1]==='Physik'));await p.locator('[data-mode09=offline]').click();await p.evaluate(()=>timetableMenu17());await p.locator('#lookWeek17').click();await p.waitForTimeout(1500);await p.screenshot({path:'qa-output/wall-timetable.png'});assert.deepEqual(errors,[]);console.log('V017_PERSISTENCE_OK old offline and user history, trust, timetable, new offline dialogue, reload, no JS errors')}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Package current build
+        if: always()
+        run: |
+          mkdir -p qa-output
+          cd lehrer-simulator
+          zip -q -r ../qa-output/Lehrer-Simulator-v0.17.zip . -x '*.zip'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Teacher-Simulator-v0.17-final
+          path: qa-output
