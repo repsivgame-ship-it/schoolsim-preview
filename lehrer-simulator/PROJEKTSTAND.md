@@ -1,0 +1,21 @@
+# Lehrer-Simulator – Projektstand 13.12.2026
+**Basis: v0.9.** Dies ist die kompakte Übergabe für einen neuen Chat. Nicht mit der älteren SchoolSim-Preview im Hauptverzeichnis verwechseln.
+
+## Ist-Stand
+Browser-3D-Spiel, PC/Touch, Vollbild; Klassen 6a/8b/10c, 1–25 Schüler per Regler/Zahl; Lehrkraft männlich/weiblich, Ego-/Außen-/Übersichtskamera. Eigene stilisierte Figuren, Original-Sporthallenasset, kurze verdeckte Platzwechsel. Schüler haben Persönlichkeit, Leistung, Konzentration, Gesprächsgedächtnis, Emotionen, einfache Gesten/Mundbewegungen, Ablenkung, Meldungen, Handy, Heft, Tablet-Apps. Unterricht in 22 Fächern inkl. freier Lernzeit: Materialbibliothek, eigene Aufgaben, KI-Generator, Whiteboard/Projektion, zehn Lernformen, Gruppen-/Partnerarbeit, Klassenarbeiten, individuelle Fehler/Abgaben, manuelle/automatische/KI-Korrektur, Stundenplan, Elternsprechtag, Ausflugsplanung. Sporthilfe nur simuliert; VR experimentell, keine vollständige Controller-Bedienung. Pausenaufsicht später.
+
+## Technik, Dateien und Tests
+- Repository: repsivgame-ship-it/schoolsim-preview; main/lehrer-simulator/index.html. Pages-Ziel: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/
+- Vollständige lokale Basis: Lehrer-Simulator-v0.9.zip (index.html, START.py, server.py, routes.json, pocket_voice.py, INSTALL_TTS.py, vendor, README, test-results.json). ZIP als Bibliotheksdatei behalten.
+- Startmodi strikt: Gratis-KI, eigene KI (Key nur Arbeitsspeicher, keine Gratis-Fallbacks), offline (keine erfundenen freien KI-Dialoge).
+- Gratis-Reihenfolge: BlockRun Bolt → Kilo Auto Free → OVH GPT-OSS 120B → BlockRun Super → MiniMax Flash → Step Preview → Inkling → BlockRun Lightning → Kilo Lightning → OVH 20B → AI Horde Gemma. 11 Routen, 4 Anbieter, keine 11 unabhängigen Modelle. Viele BlockRun-IDs werden auf Nemotron 3 Super umgeleitet. Cooldowns bei Rate-Limits, Antwortprüfung, Zeitlimit. MLvoca/UncloseAI/LLMFaucet entfernt.
+- Echte API-Probe 13.12.: BlockRun, Kilo Auto, OVH sinnvoll; Kilo Lightning leer. GitHub Actions QA-Zweig qa/free-ai-probe; Lauf 49084463987. Vorher echter Browser-Chat v0.8: Lauf 49037353923, nicht alle Antworten brauchbar. v0.9 lokal drei Modi/Fallback/Emotion getestet, finale Live-Gesprächskette noch nicht vollständig getestet.
+- TTS: SchoolSim_PocketTTS_ModelPack.zip (~260 MB), deutsches Modell, Alba/Anna/Vera/Charles/Paul/Jürgen, Pocket-TTS-Deutsch.zip, pocket-tts-main.zip, Qwen3-TTS-main.zip im bisherigen Dateibestand. Pocket lokal angebunden; tokenizers fehlte im letzten Test, echte Ausgabe nicht bestätigt. Pages hostet nur statische Dateien, kein Python/API-Backend. Für Web/Mobil/VR HTTPS-Sprachdienst oder geeignete lokale Laufzeit nötig. Keine privaten Modellpakete ungeprüft öffentlich stellen.
+
+## Nächste Schritte (Prioritäten)
+1. Pages-Release und Live-Browsertest automatisieren; echte mehrstufige Gratis-KI-Dialoge, Antwortqualität, CORS und Limits prüfen. Mindestens 5, ideal 10 unabhängige Gratisanbieter ohne Anmeldung/persönlichen Key suchen; keine Schein-Fallbacks.
+2. VR wirklich spielbar: Quest/WebXR, Controller-Auswahl, Teleport/Bewegung, Unterrichtsmenüs, Tafel, Schüler anklicken, Mikrofon und Komfortmodus; am Headset testen, nicht nur Support-Flag.
+3. Je Fach 5 unterschiedliche Offline-Materialien (=110 bei 22 inkl. Lernzeit). Einfache Mathematik; lineare Funktionen nur KI/auf Wunsch. Großer Editor für Tafel/Präsentationen, Arbeitsblätter, Tests, Gruppen-/Kreativ-/Projektaufgaben, Bilder, Text, Tabellen, Punkte, Lösungen, Vorlagen und Korrekturen. KI soll aus freiem Auftrag Unterricht und Material erzeugen und Schüler individuell bearbeiten lassen.
+4. Pocket TTS und alternativ Qwen TTS lauffähig machen, Audio tatsächlich testen. Ruhige, sparsame, natürliche lizenzierte Sounds (Schritte, Papier, Stift, Stuhl, leises Gemurmel, Gong, Tablet); keine aggressiven Synth-Klicks, kein Dauerlärm.
+5. Schönere selbst modellierte Schüler, natürliche Bewegungen/Emotionen, lebendige Beteiligung und Lehrergespräche. Keine technischen Meta-Infos im Spiel. Lieber kurzer Übergang als kaputte Animation.
+6. QA vor Release: vollständiger Spielablauf, Mobil/Desktop/Online/Offline, VR getrennt. Gameplay >60 s, ruhig, echter Spielton, keine nachträglich erfundenen KI-Antworten. Ehrlich dokumentieren, was noch nicht läuft.
