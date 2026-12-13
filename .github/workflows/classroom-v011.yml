@@ -1,0 +1,104 @@
+name: v0.11 classroom QA and quiet sound assets
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/classroom-v011.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and verify CC0 sound files
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import urllib.request,zipfile,io,json,re
+          from pathlib import Path
+          url='https://kenney.nl/media/pages/assets/impact-sounds/87b4ddecda-1677589768/kenney_impact-sounds.zip'
+          with urllib.request.urlopen(url,timeout=30) as f: data=f.read(20000000)
+          z=zipfile.ZipFile(io.BytesIO(data))
+          names=[n for n in z.namelist() if n.lower().endswith('.ogg')]
+          print('SOUND_NAMES',json.dumps(names))
+          out=Path('soundpack');out.mkdir(exist_ok=True)
+          manifest={}
+          for kind,pattern in [('step',r'footstep.*(?:wood|concrete).*000|footstep.*000'),('knock',r'impactwood_light_000|impactwood_medium_000'),('ball',r'impactsoft_light_000|impactsoft_medium_000'),('click',r'impactwood_light_001|impactgeneric_light_000')]:
+              n=next((x for x in names if re.search(pattern,x,re.I)),None)
+              if n:
+                  name=kind+'.ogg';(out/name).write_bytes(z.read(n));manifest[kind]=name
+          (out/'manifest.json').write_text(json.dumps(manifest))
+          (out/'CREDITS.txt').write_text('Kenney, Impact Sounds, CC0 1.0: https://kenney.nl/assets/impact-sounds\n')
+          print('SOUND_MANIFEST',manifest)
+          PY
+      - name: Install browser driver
+        run: npm install --no-save --ignore-scripts playwright
+      - name: Start live AI gateway
+        shell: bash
+        run: |
+          cat > /tmp/qa-proxy.py <<'PY'
+          import json,re,urllib.request,urllib.error
+          from pathlib import Path
+          from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+          html=Path('lehrer-simulator/index.html').read_text()
+          routes={r['id']:r for r in json.loads(re.search(r'const providers=(\[.*?\]);',html,re.S).group(1))}
+          class Handler(BaseHTTPRequestHandler):
+              def out(self,status,b,typ='application/json'):
+                  self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+              def do_GET(self):
+                  if self.path!='/':return self.send_error(404)
+                  self.out(200,html.encode(),'text/html; charset=utf-8')
+              def do_POST(self):
+                  p=routes.get(self.path.removeprefix('/api/chat/'))
+                  if not p:return self.send_error(404)
+                  try:
+                      n=int(self.headers['Content-Length'])
+                      if not 0<n<=40000:return self.send_error(413)
+                      body=json.loads(self.rfile.read(n));headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
+                      if p.get('publicToken'):headers['Authorization']='Bearer '+p['publicToken']
+                      if p.get('catalog'):
+                          with urllib.request.urlopen(p['catalog'],timeout=5) as r:body['model']=json.load(r)['data'][0]['id']
+                      with urllib.request.urlopen(urllib.request.Request(p['url'],json.dumps(body).encode(),headers),timeout=max(5,p['timeout']/1000-1)) as r:self.out(r.status,r.read(1000000))
+                  except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
+                  except Exception as e:self.out(502,json.dumps({'error':str(e)}).encode())
+          ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
+          PY
+          python /tmp/qa-proxy.py > /tmp/qa-proxy.log 2>&1 &
+      - name: Verify real conversation with class rules and pupil supplies
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+            const p=await b.newPage({viewport:{width:1280,height:720}});
+            const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto('http://127.0.0.1:8765',{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>typeof life11!=='undefined');
+            await p.locator('#tts09').uncheck();
+            await p.locator('[data-mode09=free]').click();
+            await p.evaluate(()=>{life11.custom='Wir lesen am Anfang der Stunde fünf Minuten still.';life11.supplies[students[0].name].Etui=false;openChat(students[0])});
+            console.log('MATERIALS',await p.evaluate(()=>subjects.reduce((n,f)=>n+sets11(f).length,0)));
+            for(const q of ['Mila, was hast du heute an Schulsachen vergessen?','Welche Regel gilt bei uns am Anfang der Stunde?']){
+              const n=await p.evaluate(()=>selected.history.filter(x=>x.role==='assistant').length);
+              await p.locator('#say').fill(q);await p.locator('#send').click();
+              await p.waitForFunction(()=>!selected.pending,null,{timeout:85000});
+              let answer=await p.evaluate(n=>selected.history.filter(x=>x.role==='assistant').slice(n).at(-1),n);
+              console.log('LIVE_RULE '+JSON.stringify({question:q,answer:answer||null}));
+              if(!answer?.content)throw Error('Missing live answer');
+            }
+            await p.screenshot({path:'qa-rules.png'});
+            console.log('JS_ERRORS',JSON.stringify(errors));if(errors.length)throw Error(errors.join(';'));
+            await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: classroom-v011-qa
+          path: |
+            soundpack/
+            qa-rules.png
