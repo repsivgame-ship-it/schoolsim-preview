@@ -1,3 +1,12 @@
+# SchoolSim – Härtetest und v0.18.1 (13.12.2026)
+Patch-Commit: 6000fe60fc53894fdf84c2d566b5b09498bf1c5f. Getestet wurde das tatsächliche lokale v0.18-Komplettpaket (SHA256 des ursprünglichen index.html: 549464e84902a1e7806a6506b54ac56b621d6aabe473e154507a43edf728bfa0).
+- Automatisierter aktiver Schultag mit 12 Schülern: 22/22 Prüfschritte bestanden, 0 JS-Fehler. 83,28 s echtes Gameplay mit Spielton, 21 überprüfte Screenshots. Tafelgang, Ruhe, Meldungen, Material, individuelle Abgaben, Korrektur, Zeugnis, Präsentation, Konfliktvermittlung, 7 Raumwechsel und Speicherübernahme. Offline-Dialoge mit echter Pocket TTS. Testbrücke zur tatsächlichen lokalen Python-API wegen gesperrtem Browser-Loopback; simulierte Audiodateieingabe, kein physisches Mikrofon. Whisper erkannte „Guten Morgen. Ich habe eine Frage.“ (3,12 s), Pocket antwortete (1,08 s), weitere Synthesen 1,3/4,8 s. Tonaufnahme Peak -1,5 dBFS.
+- Separater Online-Test GitHub Actions 49105439635: drei echte BlockRun-Dialogantworten, 2266/2214/4733 ms, 0 JS-Fehler.
+- Belastungstest beschleunigte Karriere Klasse 6–13, 25 Schüler, 16 Halbjahre: ursprünglicher Archivdeckel löschte 150 von 400 Zeugnissen; v0.18.1 entfernt Deckel, erneuter Test 400/400, Abschluss und Export gültig. Handytoolbar bei 390 px korrigiert und erneut getestet. CPU-Lehrerzimmer-Renderer und Raumwechsel-Status korrigiert, vollständiger Gameplayablauf nach Patch noch nicht wiederholt. Video zeigt v0.18, lokaler Update-ZIP enthält nur index.html, Modellgewichte bleiben unverändert. 25 Schüler nur ca. 4 FPS im CPU-Fallback der isolierten Testumgebung; echte WebGL-Geräteperformance offen.
+- Prioritäten: lebendige selbstinitiierte Schülerinteraktionen, mehr Abwechslung, weniger Menüarbeit; Performance, physisches Mikrofon und reale Schulgeräusche. Keine Reset-Anforderung. Pages-Auslieferung nicht erneut verifiziert.
+
+---
+
 # SchoolSim – Übergabe v0.18 (13.12.2026)
 Browser-Kern auf main: 5903f80f081330626cfdf5a496f4d5a4c16ef0ce, Blob 32aad26f833477f9fd51a013a4cad4b80c5f590b. Pocket-only Gateway: 57208db723a0000a1bd854b5baee40906e84bdec. Lokales Komplettpaket enthält darüber hinaus wiederhergestellte private Modellgewichte und sechs Presets, Original-NaWi-Geometrie, lokale Start-/Installationsskripte, sichtbare Kollegen und Sitzübergänge. Diese Binärdateien und lokalen Ergänzungen sind nicht alle auf GitHub Pages verfügbar. Pages-Auslieferung nicht erneut verifiziert.
 
