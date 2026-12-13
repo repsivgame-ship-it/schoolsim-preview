@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 12
     steps:
       - name: Fetch and build upstream
@@ -20,6 +20,7 @@ jobs:
           bash models/download-ggml-model.sh base-q5_1
           mkdir -p "$GITHUB_WORKSPACE/whisper-linux"
           cp build/bin/whisper-cli models/ggml-base-q5_1.bin LICENSE "$GITHUB_WORKSPACE/whisper-linux/"
+          tar --exclude=.git --exclude=build --exclude='*.bin' -czf "$GITHUB_WORKSPACE/whisper-linux/whisper-source.tar.gz" -C /tmp whisper
           build/bin/whisper-cli --version
       - uses: actions/upload-artifact@v4
         with:
