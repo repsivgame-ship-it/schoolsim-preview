@@ -16,6 +16,7 @@ jobs:
       - name: Install browser and recording utilities
         run: |
           npm install --no-save --ignore-scripts playwright
+          npx playwright install ffmpeg
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - name: Start live AI gateway
         run: |
@@ -96,6 +97,7 @@ jobs:
               assert(await p.evaluate(()=>teacherProfile16.age===99&&JSON.parse(snapshot12().data.teacherProfile16).age===99));
               await p.evaluate(()=>{$('settings').hidden=true;setCamera(1)});await wait(3500);await p.screenshot({path:'qa-output/09-older-teacher.png'});
               await p.evaluate(()=>{setCamera(0);audioStart();$('soundDemo16').click()});await wait(8500);
+              await wait(6000);
               const audio=await p.evaluate(async()=>{await new Promise(r=>{media16.onstop=r;media16.stop()});let a=new Uint8Array(await new Blob(chunks16,{type:'audio/webm'}).arrayBuffer());return Array.from(a)});
               fs.writeFileSync('qa-output/game-audio.webm',Buffer.from(audio));
               assert.deepEqual(errors,[]);
