@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 50685aac68762ff3853f1c2b4897f39d65ffc4ea
+          ref: 2804ef15f09135e5c3d781cf3445cadfcb27389d
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -116,9 +116,9 @@ jobs:
             await say('Wir besprechen die Ergebnisse.');await wait(3500);await phaseCheck('Ergebnissicherung','silent');
             await say('Was kostet die Jacke nach dem Rabatt?');await wait(2500);name=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name||students.find(x=>!x.out).name);await say(name);await wait(3500);
             await say('Arbeitet jetzt in Dreiergruppen. Findet ein eigenes Beispiel für einen Rabatt und berechnet den neuen Preis.');await wait(4500);await phaseCheck('Dreiergruppen','audible');await pic('05-gruppenarbeit');checks.push(await p.evaluate(()=>({groups:groupsData15().groups.map(g=>g.members)})));
-            await say('Bitte alle nach vorne schauen. Wir sammeln die Ergebnisse.');await wait(3500);await phaseCheck('Abschlussbesprechung','silent');name=await p.evaluate(()=>students.find(x=>!x.out).name);await say(name+', nenne bitte ein eigenes Beispiel für einen Rabatt und erkläre deinen Rechenweg.');await wait(4000);
+            await say('Wir sammeln die Ergebnisse. Bitte schaut nach vorne.');await wait(3500);await phaseCheck('Abschlussbesprechung','silent');name=await p.evaluate(()=>students.find(x=>!x.out).name);await say(name+', nenne bitte ein eigenes Beispiel für einen Rabatt und erkläre deinen Rechenweg.');await wait(4000);
             await say('Sehr gut. Als Hausaufgabe findet ihr ein weiteres Rabattbeispiel. Wir machen nächste Stunde damit weiter.');await wait(3000);await say('Die Stunde ist zu Ende. Ihr habt Pause.');await wait(5000);await pic('06-stundenende');checks.push(await p.evaluate(()=>({phase,lessonActive:lesson20.active,clock:$('clock').textContent,subject})));write();assert.equal(await p.evaluate(()=>phase),'Pause');
-          }finally{if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
+          }finally{if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.speaker!=='Lehrer'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Export playable MP4 and proof
         if: always()
