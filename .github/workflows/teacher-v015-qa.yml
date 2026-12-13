@@ -1,0 +1,123 @@
+name: Teacher simulator v0.15 QA
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/teacher-v015-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 455a84872705b2b59f93a86854551d565adf7924
+      - name: Install browser driver
+        run: npm install --no-save --ignore-scripts playwright
+      - name: Start live AI gateway
+        run: |
+          cat > /tmp/qa-proxy.py <<'PY'
+          import json,re,urllib.request,urllib.error
+          from pathlib import Path
+          from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+          html=Path('lehrer-simulator/index.html').read_text()
+          routes={r['id']:r for r in json.loads(re.search(r'const providers=(\[.*?\]);',html,re.S).group(1))}
+          class Handler(BaseHTTPRequestHandler):
+              def out(self,status,b,typ='application/json'):
+                  self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+              def do_GET(self):
+                  if self.path!='/':return self.send_error(404)
+                  self.out(200,html.encode(),'text/html; charset=utf-8')
+              def do_POST(self):
+                  p=routes.get(self.path.removeprefix('/api/chat/'))
+                  if not p:return self.send_error(404)
+                  try:
+                      n=int(self.headers['Content-Length'])
+                      if not 0<n<=40000:return self.send_error(413)
+                      body=json.loads(self.rfile.read(n));headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
+                      if p.get('publicToken'):headers['Authorization']='Bearer '+p['publicToken']
+                      if p.get('catalog'):
+                          with urllib.request.urlopen(p['catalog'],timeout=5) as r:body['model']=json.load(r)['data'][0]['id']
+                      with urllib.request.urlopen(urllib.request.Request(p['url'],json.dumps(body).encode(),headers),timeout=max(5,p['timeout']/1000-1)) as r:self.out(r.status,r.read(1000000))
+                  except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
+                  except Exception as e:self.out(502,json.dumps({'error':str(e)}).encode())
+          ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
+          PY
+          python /tmp/qa-proxy.py > /tmp/qa-proxy.log 2>&1 &
+      - name: Offline browser, group work, corrections, gamepad and recess
+        run: |
+          mkdir -p qa-output
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+            const p=await b.newPage({viewport:{width:1280,height:720}}),errors=[],requests=[];
+            p.on('pageerror',e=>errors.push(String(e)));p.on('request',r=>{if(r.method()==='POST')requests.push(r.url())});
+            try{
+              await p.goto('http://127.0.0.1:8765',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>typeof groupsData15==='function');
+              await p.locator('[data-mode09=offline]').click();
+              await p.evaluate(()=>{voice=false;openChat(students[0]);return send('Wie viel ist sieben mal acht?')});
+              assert(await p.evaluate(()=>selected.history.at(-1)?.source==='Lokale Schülersimulation'));
+              await p.evaluate(()=>{const sh={id:'qa-v015',title:'Rechnen',subject:'Mathematik',kind:'Partnerarbeit',rows:[{q:'7 + 8',a:'15',b:'14'},{q:'2 × 4',a:'8',b:'6'}]};lab.sheets.push(sh);distribute(sh.id);tickWork(300);groupPanel15()});
+              assert(await p.evaluate(()=>groupsData15().groups.every(g=>g.members.length<=2)&&students.every(s=>getWork(s)?.done)));
+              await p.locator('#finish15').click();
+              assert(await p.evaluate(()=>groupsData15().groups.every(g=>g.slides.length>=3&&g.slides[1].body.includes(':'))));
+              await p.evaluate(()=>presentation15(groupsData15().groups[0],groupsData15()));
+              await p.locator('#projectGroup15').click();
+              assert(await p.evaluate(()=>phase==='Präsentation'&&students.some(s=>s.pose==='board')&&lab.board.includes('Rechnen')));
+              await p.evaluate(()=>{phase='Gruppenarbeit';makeGroups(4);groupPanel15()});
+              assert(await p.evaluate(()=>groupsData15().groups.every(g=>g.members.length<=4)));
+              await p.evaluate(()=>{paper(students[0]);autoMark(students[0])});
+              assert(await p.evaluate(()=>!!getWork(students[0])?.customMarks&&!!document.querySelector('#workBody .paper canvas')));
+              await p.locator('#customMarks').fill('Eigene freie Korrektur: 1,5 Punkte');
+              await p.locator('#saveGrade').click();
+              assert(await p.evaluate(()=>getWork(students[0]).customMarks.includes('1,5 Punkte')));
+              await p.evaluate(()=>{startPause14('hall');social15(students[0],'bullying',students[1]);incidents14()});
+              assert(await p.evaluate(()=>area11==='hall'&&pause14.incidents[0].target===students[1].name));
+              await p.getByRole('button',{name:'Unterbrechen, betroffene Person unterstützen und Gespräch führen'}).click();
+              assert(await p.evaluate(()=>pause14.incidents[0].done));
+              await p.evaluate(()=>{$('closeWork').click();endPause14();Object.defineProperty(navigator,'getGamepads',{configurable:true,value:()=>[{connected:true,id:'QA controller',axes:[.6,-.6,.2,0],buttons:Array.from({length:17},()=>({pressed:false}))}]});pollPad15(.016)});
+              assert(await p.evaluate(()=>padMove15.x>0&&padMove15.y<0));
+              await p.evaluate(()=>{delete navigator.getGamepads;saveAll12(false)});
+              assert.equal(requests.length,0,'offline requests must not occur');
+              assert.deepEqual(errors,[]);
+              await p.screenshot({path:'qa-output/offline.png'});
+              console.log('OFFLINE_BROWSER_OK: answer, pairs, groups, slides, marking, hallway, intervention, simulated controller; no network POST or page error');
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Genuine online dialogue and group presentation
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+            const p=await b.newPage({viewport:{width:1280,height:720}}),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            try{
+              await p.goto('http://127.0.0.1:8765',{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>typeof groupsData15==='function');
+              await p.locator('[data-mode09=free]').click();
+              await p.evaluate(()=>openChat(students[0]));
+              const t=Date.now();await p.evaluate(()=>send('Wie viel ist sieben mal acht?'));let a=await p.evaluate(()=>selected.history.filter(h=>h.role==='assistant').at(-1));
+              assert(a?.content&&a.source&&!a.source.includes('Lokale'));console.log('LIVE_DIALOG_MS',Date.now()-t,JSON.stringify(a));await p.evaluate(()=>cancelVoice13());
+              await p.evaluate(()=>{phase='Partnerarbeit';task='Wasserkreislauf';makeGroups(2);groupPanel15()});
+              await p.getByRole('button',{name:'Eigene KI-Folien erstellen'}).first().click();
+              await p.waitForFunction(()=>groupsData15().groups[0].slides.length>=2,null,{timeout:90000});
+              let g=await p.evaluate(()=>groupsData15().groups[0]);assert.equal(g.source,'KI-Schülergruppe');console.log('LIVE_GROUP_SLIDES',JSON.stringify(g.slides));
+              assert.deepEqual(errors,[]);await p.screenshot({path:'qa-output/online.png'});
+            }finally{await b.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Build ZIP
+        if: always()
+        run: |
+          mkdir -p qa-output
+          cd lehrer-simulator
+          zip -q -r ../qa-output/Lehrer-Simulator-v0.15.zip . -x '*.zip'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Teacher-Simulator-v0.15-QA
+          path: qa-output
