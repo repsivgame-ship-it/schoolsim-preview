@@ -1,0 +1,22 @@
+name: Check public Lehrer-Simulator Pages
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/pages-lehrer-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Fetch and verify published build
+        run: |
+          python - <<'PY'
+          import urllib.request,re,json
+          url='https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/'
+          with urllib.request.urlopen(url,timeout=25) as r:
+            data=r.read().decode();print('PAGES_RESULT',json.dumps({'status':r.status,'url':r.geturl(),'title':re.search(r'<title>(.*?)</title>',data).group(1),'bytes':len(data.encode()),'v09':'Lehrer-Simulator v0.9' in data,'gym_embedded':len(data)>1000000}))
+            assert 'Lehrer-Simulator v0.9' in data and len(data)>1000000
+          PY
