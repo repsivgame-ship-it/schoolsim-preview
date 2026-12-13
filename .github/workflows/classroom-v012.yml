@@ -1,0 +1,100 @@
+name: v0.12 portable saves and classroom dialogue
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/classroom-v012.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: npm install --no-save --ignore-scripts playwright
+      - name: Start classroom and live AI gateway
+        shell: bash
+        run: |
+          cat > /tmp/qa-proxy.py <<'PY'
+          import json,re,urllib.request,urllib.error
+          from pathlib import Path
+          from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+          html=Path('lehrer-simulator/index.html').read_text()
+          routes={r['id']:r for r in json.loads(re.search(r'const providers=(\[.*?\]);',html,re.S).group(1))}
+          class Handler(BaseHTTPRequestHandler):
+              def out(self,status,b,typ='application/json'):
+                  self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+              def do_GET(self):
+                  if self.path!='/':return self.send_error(404)
+                  self.out(200,html.encode(),'text/html; charset=utf-8')
+              def do_POST(self):
+                  p=routes.get(self.path.removeprefix('/api/chat/'))
+                  if not p:return self.send_error(404)
+                  try:
+                      n=int(self.headers['Content-Length'])
+                      if not 0<n<=40000:return self.send_error(413)
+                      body=json.loads(self.rfile.read(n));headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
+                      if p.get('publicToken'):headers['Authorization']='Bearer '+p['publicToken']
+                      if p.get('catalog'):
+                          with urllib.request.urlopen(p['catalog'],timeout=5) as r:body['model']=json.load(r)['data'][0]['id']
+                      with urllib.request.urlopen(urllib.request.Request(p['url'],json.dumps(body).encode(),headers),timeout=max(5,p['timeout']/1000-1)) as r:self.out(r.status,r.read(1000000))
+                  except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
+                  except Exception as e:self.out(502,json.dumps({'error':str(e)}).encode())
+          ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
+          PY
+          python /tmp/qa-proxy.py >/tmp/qa-proxy.log 2>&1 &
+      - name: Verify saves with two independent Chrome browser contexts
+        run: |
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+            const errors=[];const url='http://127.0.0.1:8765/';
+            async function fresh(){
+              const ctx=await b.newContext({viewport:{width:1280,height:720},acceptDownloads:true});
+              const p=await ctx.newPage();p.on('pageerror',e=>errors.push(String(e)));
+              await p.goto(url,{waitUntil:'domcontentloaded'});
+              await p.waitForFunction(()=>typeof saveAll12==='function');
+              return p;
+            }
+            const p=await fresh();
+            await p.locator('#tts09').uncheck();
+            await p.locator('[data-mode09=offline]').click();
+            await p.evaluate(()=>openChat(students[0]));
+            assert(await p.locator('#panel').evaluate(e=>e.classList.contains('voice12')));
+            await p.screenshot({path:'qa-voice.png'});
+            await p.locator('#text12').click();
+            await p.locator('#say').fill('Gut gemacht, Mila!');
+            await p.locator('#send').click();
+            await p.evaluate(()=>send('Du bist dumm'));
+            assert.equal(await p.evaluate(()=>students[0].rapport),44);
+            await p.evaluate(()=>{$('panel').hidden=true;rulesMenu11()});
+            await p.locator('#address12').selectOption('du');
+            await p.locator('#rulesSave11').click();
+            assert(await p.evaluate(()=>systemPrompt(students[0]).includes('hat ausdrücklich das Du erlaubt')));
+            await p.locator('#address12').selectOption('sie');await p.locator('#rulesSave11').click();await p.locator('#closeWork').click();
+            assert(await p.evaluate(()=>systemPrompt(students[0]).includes('Duze die Lehrkraft niemals')));
+            await p.evaluate(()=>{life11.supplies[students[0].name].Etui=false;lab.board='Schulalltag 12';phase='Arbeitsphase';minutes=66;saveAll12(true);slotUI12()});
+            await p.screenshot({path:'qa-saves.png'});
+            const [download]=await Promise.all([p.waitForEvent('download'),p.locator('#export12').click()]);
+            await download.saveAs('qa-save.json');
+            function state(p){return p.evaluate(()=>({rapport:students[0].rapport,phase,minutes,board:lab.board,missing:missing11(students[0]).includes('Etui'),address:address12(students[0])}))}
+            const expected={rapport:44,phase:'Arbeitsphase',minutes:66,board:'Schulalltag 12',missing:true,address:'sie'};
+            await p.reload({waitUntil:'domcontentloaded'});await p.locator('#resume12').click();await p.waitForTimeout(500);assert.deepEqual(await state(p),expected);console.log('RELOAD_OK',JSON.stringify(await state(p)));
+            const q=await fresh();await q.locator('#file12').setInputFiles('qa-save.json');await q.waitForFunction(()=>!document.querySelector('#resume12').disabled);await q.locator('#resume12').click();await q.waitForTimeout(500);assert.deepEqual(await state(q),expected);console.log('IMPORT_OK',JSON.stringify(await state(q)));
+            await q.evaluate(()=>personMenu12(students[0]));await q.screenshot({path:'qa-relationship.png'});await q.locator('#closeWork').click();
+            await q.evaluate(()=>slotUI12());await q.locator('#slotName12').fill('New QA');await q.locator('#new12').click();await q.waitForFunction(()=>typeof slots12!=='undefined'&&slots12[activeSlot12]?.name==='New QA');
+            assert.equal(await q.evaluate(()=>students[0].rapport),50);assert.equal(await q.evaluate(()=>Object.keys(slots12).length),3);console.log('SEPARATE_SLOTS_OK');
+            await q.locator('[data-mode09=offline]').click();await q.screenshot({path:'qa-classroom.png'});
+            console.log('JS_ERRORS',JSON.stringify(errors));assert.deepEqual(errors,[]);
+            await b.close();
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v012-browser-test
+          path: qa-*.png
