@@ -15,6 +15,8 @@ jobs:
         with:
           ref: main
       - run: npm install --no-save --ignore-scripts playwright && npx playwright install ffmpeg
+      - name: Install encoder
+        run: python -m pip install imageio-ffmpeg
       - name: Start live AI gateway
         shell: bash
         run: |
@@ -100,14 +102,15 @@ jobs:
         if: always()
         shell: bash
         run: |
+          FFMPEG=$(python -c 'import imageio_ffmpeg;print(imageio_ffmpeg.get_ffmpeg_exe())')
           VIDEO=$(find recordings -name '*.webm' ! -name game-audio.webm | head -1)
           if [ -n "$VIDEO" ]; then
             if [ -s recordings/game-audio.webm ]; then
-              ffmpeg -y -i "$VIDEO" -i recordings/game-audio.webm -map 0:v -map 1:a -af apad -shortest -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -c:a aac -movflags +faststart recordings/Live-KI-Gameplay.mp4
+              "$FFMPEG" -y -i "$VIDEO" -i recordings/game-audio.webm -map 0:v -map 1:a -af apad -shortest -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -c:a aac -movflags +faststart recordings/Live-KI-Gameplay.mp4
             else
-              ffmpeg -y -i "$VIDEO" -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart recordings/Live-KI-Gameplay.mp4
+              "$FFMPEG" -y -i "$VIDEO" -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart recordings/Live-KI-Gameplay.mp4
             fi
-            ffprobe -v error -show_entries format=duration:stream=codec_type -of json recordings/Live-KI-Gameplay.mp4
+            "$FFMPEG" -i recordings/Live-KI-Gameplay.mp4 2>&1 | grep -E 'Duration:|Stream #' || true
           fi
       - uses: actions/upload-artifact@v4
         if: always()
@@ -116,3 +119,4 @@ jobs:
           path: |
             recordings/Live-KI-Gameplay.mp4
             recordings/live-chat.png
+            recordings/*.webm
