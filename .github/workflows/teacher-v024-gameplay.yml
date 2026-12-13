@@ -1,4 +1,4 @@
-name: v0.24 classroom gameplay, online and offline
+name: v0.24 full online classroom gameplay
 on:
   push:
     branches: [v0.24-classroom-life]
@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f5654c6091ab8da3ada1488aafef9a759b0417e0
+          ref: 8bb85ee526e9708158cce7353306ae10c2617e0b
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -82,7 +82,7 @@ jobs:
           python -u /tmp/qa20.py >/tmp/qa20.log 2>&1 &
           for i in $(seq 1 120); do if curl -fsS http://127.0.0.1:8765/api/speech-status; then exit 0; fi; sleep 2; done
           cat /tmp/qa20.log; exit 1
-      - name: Record actual classroom, online and offline, with audio
+      - name: Record full online classroom with original audio
         run: |
           mkdir -p qa-output raw-video
           node <<'JS'
@@ -104,13 +104,12 @@ jobs:
             await say('Was ist sieben mal fünf?');await wait(4000);let n=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name);if(n){await say(n);await wait(4500)}await pic('02-online');
             await p.evaluate(()=>{let sh=gradeSheet23(8,'Mathematik');sh.medium23='paper';sh.duration=5;lab.sheets.push(sh);distribute(sh.id);closePanels20()});
             await wait(6000);await pic('03-arbeitsphase');await p.locator('#skipWork23').click();await wait(3500);
-            await p.evaluate(()=>{let p=students.find(x=>!x.out);help24(p)});await wait(2500);await p.getByRole('button',{name:'Heft ansehen',exact:true}).click();await wait(3500);await pic('04-heft');await p.locator('#closeWork').click();await p.evaluate(()=>{closePanels20();teacherView24('overview')});
-            await p.evaluate(()=>{mode09('offline');closePanels20();teacherView24('overview');openLesson20()});await wait(3500);await say('Mila, wie geht es dir heute?');await wait(4000);await pic('05-offline');
+            await p.evaluate(()=>{let p=students.find(x=>!x.out);help24(p)});await wait(2500);await p.locator('#pupilActions24').getByRole('button',{name:'Heft ansehen'}).click({timeout:8000});await wait(3500);await pic('04-heft');await p.locator('#closeWork').click();await p.evaluate(()=>{closePanels20();teacherView24('overview')});
+            await wait(3500);let active=await p.evaluate(()=>students.find(x=>!x.out).name);await say(active+', wie bist du bei der Aufgabe vorgegangen?');await wait(5000);await pic('05-online-hilfe');
             await say('Holt bitte eure Hefte raus.');await wait(3500);
-            await p.evaluate(()=>{makeGroups(4);teacherView24('overview')});await wait(5000);await pic('06-gruppen');
-            await p.locator('#desk24').click();await p.locator('#deskAttendance24').click();await wait(4000);await pic('07-anwesenheit');await p.locator('#closeWork').click();
+            await p.locator('#desk24').click({timeout:8000});await p.locator('#deskAttendance24').click();await wait(4000);await pic('07-anwesenheit');await p.locator('#attendanceBack24').click();await p.locator('#deskGroups24').click();await p.evaluate(()=>teacherView24('overview'));await wait(6000);await pic('06-gruppen');
             checks.push(await p.evaluate(()=>({online,groupYaw:students.map(p=>p.seatYaw24),absent:students.filter(p=>p.absent24).length,source:students.flatMap(p=>p.history.filter(h=>h.role==='assistant').map(h=>h.source)),subject})));write();
-          }finally{if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.some(d=>d.mode==='offline'&&d.source?.includes('Lokale')));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
+          }finally{if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Export playable MP4 and proof
         if: always()
@@ -121,10 +120,11 @@ jobs:
           if [ -n "$v" ]; then cp "$v" qa-output/raw-video.webm; fi
           if [ -s qa-output/game-audio.webm ] && [ -f qa-output/timeline.json ]; then
             offset=$(python -c 'import json;print(json.load(open("qa-output/timeline.json"))["offset"])')
-            ffmpeg -y -i "$v" -itsoffset "$offset" -i qa-output/game-audio.webm -map 0:v -map 1:a -c:v libx264 -preset fast -crf 22 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -af apad -shortest qa-output/Lehrer-Simulator-v024.mp4 || true
+            delay=$(python -c 'import json;print(round(json.load(open("qa-output/timeline.json"))["offset"]*1000))')
+            ffmpeg -y -i "$v" -i qa-output/game-audio.webm -map 0:v -map 1:a -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -af "adelay=${delay}:all=1,volume=1.6,alimiter=limit=0.9:level=false,apad" -shortest qa-output/Lehrer-Simulator-v024-Online.mp4
           fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Teacher-v024-gameplay
+          name: Teacher-v024-online-full
           path: qa-output
