@@ -1,0 +1,44 @@
+name: v0.26 tutor and parent evening regression
+on:
+  push:
+    branches: [v0.24-classroom-life]
+    paths: ['.github/workflows/teacher-v026.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 7e223b8a961b8d0c2ca5bcdac005521e91e4775f
+      - run: |
+          npm install --no-save --ignore-scripts playwright
+          python -m http.server 8000 > /tmp/server.log 2>&1 &
+      - name: Static browser and offline meeting regression
+        run: |
+          mkdir -p qa-output
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});let p=await browser.newPage({viewport:{width:1280,height:720}}),errors=[],checks=[];p.on('pageerror',e=>errors.push(String(e)));try{
+          await p.goto('http://127.0.0.1:8000/lehrer-simulator/');await p.locator('#num09').fill('12');await p.locator('#tts09').uncheck();await p.locator('[data-mode09=offline]').click();await p.waitForFunction(()=>started09&&!online&&students.length===12);
+          await p.evaluate(()=>{desk24()});await p.getByRole('button',{name:'Tutorengespräche',exact:true}).click();
+          await p.locator('#tutorRows26 button:enabled').first().click();await p.locator('#convText26').fill('Wie geht es dir heute?');await p.locator('#convSend26').click();await p.waitForFunction(()=>document.querySelector('#convLog26')?.innerText.includes('Lokale Schülersimulation'));await p.locator('#convNotes26').fill('Bei Unsicherheit nachfragen.');await p.locator('#convDone26').click();checks.push('Tutorengespräch und Ziel');await p.screenshot({path:'qa-output/tutor.png'});
+          await p.evaluate(()=>parentDayMenu26());await p.locator('#meetCreate26').click();await p.locator('#daySnacks26').click();await p.locator('#snackRows26 button').first().click();await p.locator('#snackBack26').click();await p.locator('#dayStart26').click();await p.locator('#daySlots26 button').first().click();await p.locator('#convText26').fill('Wir sollten über die Mathematiknote sprechen.');await p.locator('#convSend26').click();await p.waitForFunction(()=>document.querySelector('#convLog26')?.innerText.includes('Lokale Schülersimulation'));await p.locator('#convSnack26').click();await p.locator('#convNotes26').fill('Zu Hause zehn Minuten üben.');await p.screenshot({path:'qa-output/elterngespraech.png'});await p.locator('#convDone26').click();checks.push('Termin, Snacks, Elternantwort, Vereinbarung');
+          await p.evaluate(()=>saveAll12(false));let data=await p.evaluate(()=>JSON.parse(localStorage.getItem('school06-'+classId)).meetings26);assert.equal(data.days[0].slots[0].status,'abgeschlossen');assert.equal(data.snacks.Kekse,4);assert(Object.values(data.tutors).some(d=>d.goal==='Bei Unsicherheit nachfragen.'));checks.push('Persistenz');
+          await p.evaluate(()=>{closePanels20();selected=whole;openLesson20();schoolData.quiet25=true;mix13()});await p.waitForTimeout(800);let g=await p.evaluate(()=>({phase,gain:ambientGain13.gain.value,state:audio.state}));checks.push(g);assert.equal(g.gain,0);
+          assert.deepEqual(errors,[]);checks.push('Keine JS-Seitenfehler');
+          }finally{fs.writeFileSync('qa-output/result.json',JSON.stringify({checks,errors},null,2));await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Check published beta
+        if: always()
+        run: |
+          curl -L --max-time 25 -sS -o /tmp/beta.html -w '%{http_code}\n' https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/beta.html > qa-output/pages-status.txt || true
+          python -c "from pathlib import Path; p=Path('/tmp/beta.html'); print('v0.26:', 'Lehrer-Simulator v0.26' in p.read_text(errors='replace') if p.exists() else False)" >> qa-output/pages-status.txt
+          cat qa-output/pages-status.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Teacher-v026-regression
+          path: qa-output
