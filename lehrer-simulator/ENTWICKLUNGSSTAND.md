@@ -1,3 +1,19 @@
+# SchoolSim – Übergabe v0.16 (13.12.2026)
+Aktuell **v0.16**, main, lehrer-simulator/index.html. Spiel-Commit bc51f29453f02b1f23d39ab8ac16a41dfcd682ea; Blob 815b1fe01cc74c28a9c6fa31cb8e6e63b77d5931. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/ (Auslieferung nicht erneut verifiziert).
+
+## Neu
+- Lehrkraftprofil: Name optional, Alter 14–99 (reines Spiel, keine Aussage über reale Berufszulassung), männlich/weiblich, drei Auftretensstile. Altersabhängige Geometrie/Haarfarbe der Lehrkraft. Individuelle erste Eindrücke der Schüler variieren; keine pauschale Geschlechterbewertung oder Verknüpfung von Leistung und Geschlecht/Aussehen. Verhalten, Vertrauen und Respekt können sich ändern. Profil im exportierbaren Spielstand.
+- Klassenklima: Gespräche beim Stundenbeginn abhängig von Vertrauen und erstem Eindruck; um Ruhe bitten, teilweise unterschiedliche Reaktionen; Anzeige und Statistik (Ruhe, Vertrauen, Akzeptanz/Respekt, Konzentration, Verlauf und Ermahnungen).
+- Individuelle Lernprofile: zusätzliche Bearbeitungszeit, Lesehilfe, klare Einzelschritte, ruhiger Arbeitsplatz. Unterstützung verbessert Fokus und Beziehung; bei bestimmten Aufgaben wirkt sie auf Arbeitstempo und Erfolgschance. Keine medizinischen Diagnosen simuliert. Weitere Differenzierung erforderlich.
+- Acht Auftragsvorlagen (Recherche, Debatte, Experiment, Kreativaufgabe, Partnerinterview, Präsentation, Lesetagebuch, Übungsstationen) mit editierbaren Aufträgen/Kriterien. Kein echtes Physikexperiment oder vollwertiges eigenständiges Debatten-System; bestehende Arbeits-/Gruppenmechanik als Basis.
+- Online-KI berücksichtigt Profil, individuelle Reaktion, Unterstützung und Klassenklima. Satzwiederholungen werden bei normalen Dialogen reduziert.
+- Audio: Musik standardmäßig aus, tieferer Gong 293,66/220 Hz, leisere nichttonale synthetische Geräusche, separate Geräuschdemo. Echte Schulaufnahmen noch nicht integriert.
+- QA: 10 zusätzliche Logikprüfungen und JS-Syntaxcheck bestanden. Erste echte Online-Antwort mit 14-jähriger Lehrkraft in 2609 ms (BlockRun): „Komisch, aber egal, solange du Ahnung hast.“ Anrede Sie wurde nicht eingehalten. Screenshot 10-online.png visuell geprüft: HUD/Dialog sichtbar, Schüler weiterhin stark stilisiert und puppenhaft. Erster Aufnahmeversuch scheiterte an fehlendem Playwright-FFmpeg, korrigierter Workflow läuft, Run 49099719980. Keine Behauptung über Medien bis Artefakt überprüft.
+- Assetquellen: Innerscene CC0 Schulflur und Mensa, Originalmodell-Download hier nicht verifiziert. Freesound CC0 Schulambiente (kyles 450728 / okieactor 417041), Flur (Bexhillcollege 274213), Gong (378394) als Kandidaten. Nicht integriert.
+- Dauerhafte Nutzeranforderung: jede Version echte Gameplayaufnahme >60 s mit Spielton, Soundprobe, Screenshots selbst visuell prüfen; hochwertige Charaktermodelle, natürliche Animationen, realistische Räume und Geräuschaufnahmen priorisieren. Offline und Online separat testen; kein erfundener Teststatus.
+
+---
+
 # SchoolSim – Übergabe v0.15 (13.12.2026)
 Aktuell **v0.15**, auf main des bestehenden Lehrer-Simulators. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/
 Spiel-Commit: 455a84872705b2b59f93a86854551d565adf7924, Blob: 5254cec4a29094bcac6014325c54b05744b1d606, Pfad lehrer-simulator/index.html. Andere SchoolSim-Hauptseite unverändert. Pages-Auslieferung noch nicht unabhängig verifiziert.
