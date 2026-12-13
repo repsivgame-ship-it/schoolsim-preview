@@ -1,3 +1,14 @@
+# Lehrer-Simulator v0.19 – 13.12.2026
+Browser-Kern: d43bc03477d8ecf9ccb63c6256bd1c796c190468 (Blob 777ce2350649e571760f82871212839337d2616b).
+- Autonome Schülerinitiativen, situationsabhängige Gesprächsereignisse, Gruppen- und Pausendialoge, direkte Reaktionsmöglichkeiten, E/Touch, persönliche Schülerziele und Erinnerungen, Halbjahresverlauf, Wege auf Flur/Schulhof. Lokale Regeln, keine frei generierten KI-Ereignisse. 80 Erinnerungen je Schüler, 180 Klassenjournal-Einträge; Zeugnisse ungekürzt. Prüfungssituationen und Cooldowns verhindern Dauerunterbrechungen.
+- CPU-Renderer: statische Farb-/Tiefenpuffer, schnelle Dreiecksrasterung, Distanz-LOD, Sichtfeldprüfung, reduzierte Auflösung mit Detailoption. CPU-Grafik etwas kantiger.
+- Lokaler vollständiger Build (SHA256 fc1fe78e9d541ce838a79df2e634ef8afa3716c1f3fdae807d4fb26d600d1bcc) getestet: 10/10 Gameplay-Checks, 0 JS-Fehler, 12 Schüler, 69,22 s Originaltempo, 1 spontane Begrüßung und 2 autonome Schülergespräche, 3 echte HTTP-200-Pocket-TTS-Aufrufe. Testbrücke zur lokalen API, kein physisches Mikrofon. Audio-Synthese 2,95–6,17 s; nicht alle Sprecher in Hörweite, teilweise nur Text.
+- Identische CPU-Testbedingungen mit 25 Schülern (960x540, je ca. 4 s erzwungenes Rendering): feste Kamera 3,6 → 17,8 FPS; Kameraschwenk 3,3 → 5,8 FPS. Keine echte GPU-/Geräteabnahme. Kamerawechsel weiterhin optimierungsbedürftig.
+- Alter v0.18.1-Spielstand (Vertrauen, Note, Dialog) übernommen. Beschleunigte 16 Halbjahre Klasse 6–13, 400/400 Zeugnisse, 18 Erinnerungen und valider Export. Keine JS-Fehler. Separate Screenshots visuell geprüft.
+- Update-ZIP enthält index.html, rooms18.js und Protokoll; im bestehenden lokalen Ordner ersetzen, START.py, Originalstimmen und Modelle beibehalten. Separates HTML mit eingebetteter Originalraumgeometrie; Pages-Code enthält Browser-Kern und bekannte Fallback-Räume. Pages-Deployment und dortiger Lauf nicht erneut getestet. Private Sprachgewichte nicht veröffentlicht. Kein neues vollständiges Modellpaket nötig.
+
+---
+
 # SchoolSim – Härtetest und v0.18.1 (13.12.2026)
 Patch-Commit: 6000fe60fc53894fdf84c2d566b5b09498bf1c5f. Getestet wurde das tatsächliche lokale v0.18-Komplettpaket (SHA256 des ursprünglichen index.html: 549464e84902a1e7806a6506b54ac56b621d6aabe473e154507a43edf728bfa0).
 - Automatisierter aktiver Schultag mit 12 Schülern: 22/22 Prüfschritte bestanden, 0 JS-Fehler. 83,28 s echtes Gameplay mit Spielton, 21 überprüfte Screenshots. Tafelgang, Ruhe, Meldungen, Material, individuelle Abgaben, Korrektur, Zeugnis, Präsentation, Konfliktvermittlung, 7 Raumwechsel und Speicherübernahme. Offline-Dialoge mit echter Pocket TTS. Testbrücke zur tatsächlichen lokalen Python-API wegen gesperrtem Browser-Loopback; simulierte Audiodateieingabe, kein physisches Mikrofon. Whisper erkannte „Guten Morgen. Ich habe eine Frage.“ (3,12 s), Pocket antwortete (1,08 s), weitere Synthesen 1,3/4,8 s. Tonaufnahme Peak -1,5 dBFS.
