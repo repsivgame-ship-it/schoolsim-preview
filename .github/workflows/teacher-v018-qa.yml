@@ -1,0 +1,52 @@
+name: Teacher v0.18 school life QA
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/teacher-v018-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 5903f80f081330626cfdf5a496f4d5a4c16ef0ce
+          fetch-depth: 0
+      - run: npm install --no-save --ignore-scripts playwright
+      - name: Serve old and new games at same origin
+        run: |
+          mkdir -p /tmp/sim18
+          cp lehrer-simulator/index.html /tmp/sim18/index.html
+          git show 2e204ac6d7f9e25d54cc4c20b87530f56ecd9f65:lehrer-simulator/index.html > /tmp/sim18/old.html
+          python -m http.server 8766 --bind 127.0.0.1 --directory /tmp/sim18 >/tmp/sim18.log 2>&1 &
+      - name: Browser regression
+        run: |
+          mkdir -p qa-output
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});try{const p=await b.newPage({viewport:{width:1280,height:800}}),errors=[];p.on('pageerror',e=>errors.push(String(e)));await p.goto('http://127.0.0.1:8766/old.html');await p.locator('#num09').fill('4');await p.locator('[data-mode09=offline]').click();await p.waitForFunction(()=>started09&&students.length===4);await p.evaluate(()=>{students[0].rapport=83;students[0].history.push({role:'assistant',content:'Gespräch aus v0.17',source:'Lokale Schülersimulation'});schoolData.week17[0][0]='Chemie';saveAll12(false)});await p.goto('http://127.0.0.1:8766/');await p.waitForFunction(()=>typeof gradeMenu18==='function');assert(await p.evaluate(()=>students.length===4&&students[0].rapport===83&&students[0].history.some(h=>h.content==='Gespräch aus v0.17')&&schoolData.week17[0][0]==='Chemie'));
+          await p.locator('[data-mode09=offline]').click();await p.evaluate(()=>{voice=false;gradeMenu18(students[0])});await p.locator('#gradeSubject18').selectOption('Mathematik');await p.locator('#gradeValue18').selectOption('2');await p.locator('#gradeWeight18').selectOption('2');await p.locator('#gradeLabel18').fill('Klassenarbeit');await p.locator('#gradeSave18').click();assert.equal(await p.evaluate(()=>markAverage18(students[0],'Mathematik')),2);await p.screenshot({path:'qa-output/01-notenbuch.png'});
+          await p.locator('#gradeReport18').click();await p.locator('#reportComment18').fill('Arbeitet konzentriert und hilft anderen.');await p.locator('#reportSave18').click();assert(await p.evaluate(()=>savedReport18(students[0]).grades.Mathematik===2));await p.screenshot({path:'qa-output/02-zeugnis.png'});
+          await p.evaluate(()=>learningMenu18(students[0]));await p.screenshot({path:'qa-output/03-lernprofil.png'});let before=await p.evaluate(()=>pupilData18(students[0]).motivation);await p.locator('#learningHelp18').click();assert(await p.evaluate(v=>pupilData18(students[0]).motivation>v,before));
+          await p.evaluate(()=>{phase='Partnerarbeit';makeGroups(2)});await p.waitForTimeout(1400);await p.evaluate(()=>groupPanel15());await p.getByRole('button',{name:'Gruppengespräch beobachten'}).first().click();assert(await p.evaluate(()=>groupsData15().groups[0].exchange18.length>0));await p.screenshot({path:'qa-output/04-gruppe.png'});
+          await p.evaluate(()=>{conflict18(students[0],students[1],'Uneinigkeit im Projekt');socialMenu18()});await p.getByRole('button',{name:'Vermittelndes Gespräch führen'}).first().click();assert(await p.evaluate(()=>career18.conflicts[0].done));
+          await p.evaluate(()=>methodMenu18());await p.locator('#methodName18').fill('Forscherwerkstatt');await p.locator('#methodBody18').fill('Bearbeitet eigene Fragen in Teams.');await p.locator('#methodForm18').selectOption('Gruppenarbeit');await p.locator('#methodSave18').click();await p.getByRole('button',{name:'Methode starten'}).first().click();assert(await p.evaluate(()=>phase==='Gruppenarbeit'&&task.includes('eigene Fragen')));
+          await p.evaluate(()=>colleagueChat18(colleagues18[0]));await p.locator('#colleagueText18').fill('Wie sollen wir Noten vergeben?');await p.locator('#colleagueSend18').click();assert(await p.evaluate(()=>career18.colleagues['Frau Berger'].history.length===2));await p.screenshot({path:'qa-output/05-kollegium.png'});
+          await p.evaluate(()=>{$('closeWork').click();goArea11('computer')});await p.waitForTimeout(1600);await p.screenshot({path:'qa-output/06-computerraum.png'});assert.equal(await p.evaluate(()=>area11),'computer');
+          await p.evaluate(()=>{goArea11('science')});await p.waitForTimeout(1600);await p.screenshot({path:'qa-output/07-nawi-fallback.png'});assert.equal(await p.evaluate(()=>area11),'science');
+          await p.evaluate(()=>{for(let x of students)if(!savedReport18(x))career18.reports.push({pupil:x.name,year:career18.year,term:career18.term,grade:career18.grade,grades:{},comment:''});nextTerm18()}).catch(async()=>{assert.equal(await p.evaluate(()=>career18.term),2)});assert.equal(await p.evaluate(()=>career18.term),2);
+          await p.evaluate(()=>{saveAll12(false)});await p.reload();await p.waitForFunction(()=>typeof gradeMenu18==='function');assert(await p.evaluate(()=>career18.term===2&&career18.reports.some(r=>r.grades.Mathematik===2)&&career18.methods.length===1&&career18.conflicts[0].done&&students[0].history.some(h=>h.content==='Gespräch aus v0.17')));assert.deepEqual(errors,[]);console.log('V018_QA_OK old save, grade, weighted average, editable report, learning, peers, conflict, methods, colleague, computer and science fallback, promotion term, reload');}finally{await b.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Archive current browser code and screenshots
+        if: always()
+        run: |
+          mkdir -p qa-output
+          cp lehrer-simulator/index.html qa-output/
+          cp lehrer-simulator/speech_gateway17.py qa-output/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Teacher-v018-code-and-QA
+          path: qa-output
