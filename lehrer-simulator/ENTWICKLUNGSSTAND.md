@@ -1,3 +1,15 @@
+# Lehrer-Simulator v0.20 – 13.12.2026
+Browser main: 44bfdca4ccc849064b4a9b16ccbdcffb08f143b9. Video-Build 33d680d48345d2e5fd476be8332559e425ebca26.
+- Expliziter Stundenbeginn, keine autonomen Unterrichtsfragen davor, Aufrufen vor Antwort, direkte Klassenleiste, kleineres HUD, Mittelgang, WC-Tür, gespeicherte Wege und Rückkehr nach 90–135 s; Freunde einzeln erlauben.
+- 75/75 Stimmzuordnungen geprüft: Alba/Anna/Vera weiblich, Charles/Paul/Jürgen männlich; Lehrkraft Jürgen/Vera. Getippte Eingabe wird gesprochen, Mikrofoneingabe auch nach Korrektur nicht wiederholt.
+- Verhalten lokal und bei mehrdeutigen Aussagen durch echte Online-KI klassifiziert, Statistiken und Beziehungsfolgen im bisherigen Spielstand. Offline erweiterte Dialogregeln.
+- Online-Regression Run 49108409425 / Job 151062293938: vier echte zusammenhängende Dialogantworten, KI-Klassifikation einer abwertenden Äußerung, 0 JS-Fehler. Artefakt 16673379929. 111,24 s Originaltempo; tatsächliches Online-Gameplay, aufgezeichneter Spielton, Pocket-TTS-Ton aus tatsächlichen Dialogtexten nachträglich gemischt. Keine durchgehende Live-Mikrofonkette im Video.
+- Lokale Tests 16/16, 0 JS-Fehler, echte lokale Sprach-API mit erzeugter WAV, keine physische Mikrofonabnahme. WC-Zeit beschleunigt geprüft, Speicherung, 25er Klasse, 390 px Ansicht.
+- Optionaler Whisper small Q5_1: Download Run 49108098205. Direkttest mit 12 Namen korrekt „Mila, was ist 7 mal 5?“ in 7,85 s; API-Test mit 25 Namen erkannte „Lehrer“ statt „Mila“, Korrektur vor Versand erfolgreich ohne doppelte Vertonung. Latenz und Namen noch verbesserungsbedürftig.
+- Alte Spielstände weiter unterstützt. Kein neuer Hardware-FPS-Test, keine physische Geräte-/Vollbildabnahme, Pages-Auslieferung nicht erneut verifiziert. Echte Schulgeräusche fehlen, KI duzt gelegentlich. Online-Gameplay ausschließlich, Offline separat testen. Original-Pocket-Stimmen privat im lokalen Komplettpaket, nicht im öffentlichen Repo. Lokaler Gateway und optionaler größerer Whisper im Downloadpaket.
+
+---
+
 # Lehrer-Simulator v0.19 – 13.12.2026
 Browser-Kern: d43bc03477d8ecf9ccb63c6256bd1c796c190468 (Blob 777ce2350649e571760f82871212839337d2616b).
 - Autonome Schülerinitiativen, situationsabhängige Gesprächsereignisse, Gruppen- und Pausendialoge, direkte Reaktionsmöglichkeiten, E/Touch, persönliche Schülerziele und Erinnerungen, Halbjahresverlauf, Wege auf Flur/Schulhof. Lokale Regeln, keine frei generierten KI-Ereignisse. 80 Erinnerungen je Schüler, 180 Klassenjournal-Einträge; Zeugnisse ungekürzt. Prüfungssituationen und Cooldowns verhindern Dauerunterbrechungen.
