@@ -1,0 +1,26 @@
+name: Verify Lehrer Simulator Pages
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/verify-lehrer-pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check published build
+        run: |
+          url='https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/'
+          for i in 1 2 3 4 5 6; do
+            code=$(curl -L -sS --max-time 12 -o /tmp/pages.html -w '%{http_code}' "$url" || true)
+            echo "PAGES_HTTP=$code"
+            if [ "$code" = 200 ] && grep -q 'Lehrer-Simulator v0.9' /tmp/pages.html && grep -q 'GYM_DATA' /tmp/pages.html; then
+              echo 'PAGES_V09_VERIFIED'
+              exit 0
+            fi
+            sleep 8
+          done
+          exit 1
