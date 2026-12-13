@@ -4,7 +4,7 @@ Run with Python 3; for local speech install vosk and ffmpeg, download and unpack
 vosk-model-small-de-0.15, set SCHOOLSIM_VOSK to its path. For TTS install
 espeak-ng (fallback) or use existing Pocket TTS launcher. Do not expose port 8765 publicly.
 """
-import json, os, re, shutil, subprocess, tempfile, urllib.request, urllib.error
+import io, json, os, re, shutil, subprocess, tempfile, urllib.request, urllib.error, wave, threading
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 ROOT=Path(__file__).resolve().parent
@@ -18,13 +18,30 @@ try:
     if Path(modelpath).is_dir() and shutil.which('ffmpeg'): MODEL=Model(modelpath)
 except Exception as exc:
     print('Local STT disabled:',exc,flush=True)
+WHISPER=None
+if os.environ.get('SCHOOLSIM_WHISPER'):
+    try:
+        from faster_whisper import WhisperModel
+        WHISPER=WhisperModel(os.environ['SCHOOLSIM_WHISPER'],device='cpu',compute_type='int8',cpu_threads=4)
+    except Exception as exc: print('Whisper unavailable:',exc,flush=True)
+PIPER={}
+if os.environ.get('SCHOOLSIM_PIPER'):
+    try:
+        try: from piper import PiperVoice
+        except ImportError: from piper_tts import PiperVoice
+        for key in ('male','female'):
+            path=Path(os.environ['SCHOOLSIM_PIPER'])/('de_DE-thorsten-medium.onnx' if key=='male' else 'de_DE-kerstin-low.onnx')
+            if path.exists(): PIPER[key]=PiperVoice.load(str(path))
+    except Exception as exc: print('Piper unavailable:',exc,flush=True)
+VOICE_LOCK=threading.Lock()
+STT_LOCK=threading.Lock()
 ESPEAK=shutil.which('espeak-ng') or shutil.which('espeak')
 class Handler(BaseHTTPRequestHandler):
     def out(self,status,data,typ='application/json'):
         self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(data)));self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data)
     def js(self,status,data): self.out(status,json.dumps(data,ensure_ascii=False).encode(), 'application/json; charset=utf-8')
     def do_GET(self):
-        if self.path=='/api/speech-status':return self.js(200,{'stt':MODEL is not None,'tts':bool(ESPEAK)})
+        if self.path=='/api/speech-status':return self.js(200,{'stt':WHISPER is not None or MODEL is not None,'tts':bool(PIPER or ESPEAK),'recognizer':'Whisper' if WHISPER else 'Vosk' if MODEL else None,'synthesizer':'Piper' if PIPER else 'eSpeak' if ESPEAK else None})
         if self.path=='/':return self.out(200,HTML.read_bytes(),'text/html; charset=utf-8')
         if self.path=='/old' and os.environ.get('SCHOOLSIM_QA_OLD'):return self.out(200,Path(os.environ['SCHOOLSIM_QA_OLD']).read_bytes(),'text/html; charset=utf-8')
         self.send_error(404)
@@ -34,19 +51,37 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=6000000:return self.send_error(413)
             data=self.rfile.read(n)
             if self.path=='/api/stt':
+                if WHISPER is not None:
+                    with STT_LOCK:
+                        segs,_=WHISPER.transcribe(io.BytesIO(data),language='de',beam_size=4,condition_on_previous_text=False,vad_filter=True,word_timestamps=True)
+                        ss=list(segs)
+                    t=' '.join(s.text.strip() for s in ss).strip()
+                    confs=[w.probability for s in ss for w in (s.words or [])]
+                    confidence=sum(confs)/len(confs) if confs else 0
+                    print('WHISPER_AUDIO:',t,'CONF',round(confidence,3),flush=True)
+                    return self.js(200,{'text':t,'confidence':confidence,'engine':'Whisper'})
                 if MODEL is None:return self.js(503,{'error':'Local STT unavailable'})
                 raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-i','pipe:0','-ar','16000','-ac','1','-f','s16le','pipe:1'],input=data,capture_output=True,timeout=18,check=True).stdout
-                rec=KaldiRecognizer(MODEL,16000);parts=[]
+                rec=KaldiRecognizer(MODEL,16000);rec.SetWords(True);parts=[];confs=[]
                 for i in range(0,len(raw),8000):
-                    if rec.AcceptWaveform(raw[i:i+8000]):parts.append(json.loads(rec.Result()).get('text',''))
-                parts.append(json.loads(rec.FinalResult()).get('text',''));t=' '.join(x for x in parts if x).strip()
+                    if rec.AcceptWaveform(raw[i:i+8000]):
+                        obj=json.loads(rec.Result());parts.append(obj.get('text',''));confs.extend(x.get('conf',0) for x in obj.get('result',[]))
+                obj=json.loads(rec.FinalResult());parts.append(obj.get('text',''));confs.extend(x.get('conf',0) for x in obj.get('result',[]));t=' '.join(x for x in parts if x).strip()
                 print('STT_AUDIO:',t,flush=True)
-                return self.js(200,{'text':t})
+                return self.js(200,{'text':t,'confidence':sum(confs)/len(confs) if confs else 0,'engine':'Vosk'})
             if self.path=='/api/tts':
-                if not ESPEAK:return self.js(503,{'error':'Local TTS unavailable'})
                 body=json.loads(data);text=str(body.get('text',''))[:550];voice=str(body.get('voice',''))
+                wanted='female' if voice in ('alba','anna','vera') else 'male'
+                neural=PIPER.get(wanted)
+                if neural:
+                    buf=io.BytesIO()
+                    with VOICE_LOCK:
+                        with wave.open(buf,'wb') as wav:neural.synthesize_wav(text,wav)
+                    result=buf.getvalue();print('PIPER_AUDIO:',wanted,len(result),flush=True)
+                    return self.out(200,result,'audio/wav')
+                if not ESPEAK:return self.js(503,{'error':'Local TTS unavailable'})
                 variant='de+f3' if voice in ('alba','anna','vera') else 'de+m3'
-                wav=subprocess.run([ESPEAK,'-v',variant,'-s','155','-a','105','--stdout',text],capture_output=True,timeout=15,check=True).stdout
+                wav=subprocess.run([ESPEAK,'-v',variant,'-s','155','-a','80','--stdout','--stdin'],input=text.encode(),capture_output=True,timeout=15,check=True).stdout
                 print('TTS_AUDIO:',len(wav),flush=True);return self.out(200,wav,'audio/wav')
             p=ROUTES.get(self.path.removeprefix('/api/chat/'))
             if not p:return self.send_error(404)
@@ -59,5 +94,5 @@ class Handler(BaseHTTPRequestHandler):
         except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
         except Exception as e:self.js(502,{'error':str(e)})
 if __name__=='__main__':
-    print('SchoolSim http://127.0.0.1:8765; local STT:',bool(MODEL),'local TTS:',bool(ESPEAK),flush=True)
+    print('SchoolSim http://127.0.0.1:8765; local STT:',bool(WHISPER or MODEL),'local TTS:',bool(PIPER or ESPEAK),flush=True)
     ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
