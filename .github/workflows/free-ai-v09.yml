@@ -21,8 +21,8 @@ jobs:
           ('brstep','https://blockrun.ai/api/v1/chat/completions','stepfun/step-5-preview'),
           ('brink','https://blockrun.ai/api/v1/chat/completions','thinkingmachines/inkling-2-small'),
           ('kiloauto','https://ai-gateway.kilo.ai/api/v1/chat/completions','kilo-auto/free'),
-          ('kilomini','https://ai-gateway.kilo.ai/api/v1/chat/completions','minimax/minimax-m2.1:free'),
-          ('faucet','https://api.llmfaucet.dev/v1/chat/completions','auto:smart'),
+          ('kilolight','https://ai-gateway.kilo.ai/api/v1/chat/completions','nvidia/nemotron-3.5-lightning:free'),
+          ('kilobolt','https://ai-gateway.kilo.ai/api/v1/chat/completions','nvidia/nemotron-3.5-bolt:free'),
           ('ovh','https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions','gpt-oss-120b')]
           def test(r):
             id,url,model=r
