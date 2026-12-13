@@ -1,0 +1,22 @@
+name: Whisper small multilingual quality upgrade
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/whisper-v020.yml']
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Download multilingual small Q5 model
+        run: |
+          mkdir -p whisper-small
+          curl -fL --retry 2 --max-time 240 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin?download=true' -o whisper-small/ggml-small-q5_1.bin
+          sha256sum whisper-small/ggml-small-q5_1.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-small-q5_1
+          path: whisper-small
+          compression-level: 0
