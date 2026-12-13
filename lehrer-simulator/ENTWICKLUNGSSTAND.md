@@ -1,3 +1,8 @@
+# v0.22 – Aufnahmeergebnis und Audioexport-Fix – 13.12.2026
+- Run 49115101301: German Pocket TTS erfolgreich gestartet, sechs echte TTS-Aufrufe HTTP 200 (Lehrer Jürgen, Mila Alba, Aylin Vera), zwei nachweislich echte Online-Schülerantworten (BlockRun Nemotron und OVH gpt-oss), keine JS-Fehler im Ergebnisprotokoll. Weitere KI-Anfrage scheiterte; Job fehlgeschlagen vor finalem Audioexport. Rohvideo 129,56 s, keine Tonspur im Artefakt 16676921326. Rohvideo ohne Beschleunigung zu MP4 konvertiert und im Chat bereitgestellt, nicht als vollständige Tonaufnahme ausgegeben.
+- Aufnahme-Workflow korrigiert (Commit 0fdc92f7a031c47a73e92a3f80fc817f2e069875): Audio-Blöcke während Aufnahme auf Platte schreiben, Timeline inkrementell sichern, bei KI-Ausfall Aufnahme nicht sofort abbrechen, Recorder im finally sauber stoppen. Neuer Lauf noch nicht ausgewertet. Spielcode unverändert.
+- Nutzerpräferenz: Gameplay-Video immer direkt als MP4 im Chat bereitstellen; GitHub Actions nur als Aufnahme-/Testinfrastruktur, kein bloßer Link zum CI-Lauf als Ersatz.
+
 # v0.22 – QA und Gameplay-Aufnahme – 13.12.2026
 - Verbindliche Nutzeranforderung für weitere Gameplay-Aufnahmen: tatsächlicher Online-KI-Unterricht, Lehrer und Schüler hörbar, Originaltempo, menschliche Eingabe- und Beobachtungspausen statt hektischer Funktionsabfolge. Entwicklungsprotokoll nach jeder Änderung/Aufnahme fortschreiben, als Handoff für neue Chats.
 - Aktueller Spielcode unverändert: 0ff3b5531c9b82d42e12ce9eb2c176386854095c (v0.22-voice). Main weiterhin v0.20.
