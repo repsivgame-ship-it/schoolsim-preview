@@ -1,3 +1,24 @@
+# SchoolSim – Übergabe v0.17 (13.12.2026)
+Aktuell **v0.17**, main, lehrer-simulator/index.html. Spiel-Commit 2e204ac6d7f9e25d54cc4c20b87530f56ecd9f65, Blob f465cd0431a521a5e199186facfebb077f5ca4a7. Optionaler lokaler Sprachserver speech_gateway17.py, Commit e09f69743164c60a78224f5a9133a55656dd9fe4. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/ (erneute Auslieferung nicht verifiziert).
+
+## Nutzerentscheidung
+Stilisierte Schüler beibehalten, Low-Poly ist akzeptabel; Realismus insbesondere bei Unterricht, Beziehungen, Gesprächen und Bewegungen, keine Glitches. Audio deutlich lauter. Jede Version mit echtem Gameplay, hörbarer Soundprobe und eigener Screenshot-Sichtprüfung. Spielstände bei Updates nicht zurücksetzen; alte Offline- und Online-Gespräche erhalten.
+
+## Änderungen
+- Standardlautstärke 72 statt 15 %, höherer Masterpegel und deutlich verstärkte Geräuschanteile, separate lokale Stimmenlautstärke, sprachabhängige Umgebungsabsenkung. Nach erstem Test stärkere Raumgeräusche und Limiter im lokalen Sprachbus; Musik weiterhin optional, nicht standardmäßig.
+- Wochenplan Mo–Fr, acht Stunden, Fach oder frei, Bearbeiten/Speichern/Starten einer Stunde. Plan als tiefengeprüfte 3D-Wandgeometrie statt darüberliegender UI. Legacy-Tagesplan wird ohne Löschen in Wochenplan übernommen, Daten in school06.
+- Tafeltext ebenfalls tiefengeprüft, nicht mehr über Schülerkopf; alte Tafel-Overlay-Ebene unsichtbar. Schülerbewegung bei Zuruf nach vorne/zurück ohne unmittelbares Teleportieren; fälschliche Klassenraum-Kollisionen in anderen Räumen reduziert. Weitere Bewegungs-/Raumkollisionen bleiben zu prüfen.
+- Mikrofon V bzw. Schaltfläche. Browser-Web-Speech unverändert verfügbar, optionaler Loopback-Server (Python, 127.0.0.1:8765) für lokale echte Audio-Transkription und TTS. Vosk/eSpeak als Fallback, optional Faster-Whisper/Piper mit separat installierten Modellen. Bei niedriger STT-Konfidenz erkannte Aussage im Texteingabefeld prüfen; optional immer prüfen. Kein Versprechen über Browser-Mikrofon/Sprachdienste.
+- Speicherformat 1 und alte Schlüssel beibehalten; gameVersion 0.17; fehlerhaftes Herausfiltern alter Offline-Assistentenantworten beim Laden entfernt. Keine neue Speicherpflicht oder Zurücksetzung.
+
+## QA
+- Erster tatsächlicher Sprach-/Browserlauf 49101022433 erfolgreich: alter Spielstand, Wochenplan, 2 echte Audiotranskriptionen, BlockRun-Dialoge, eSpeak-WAV, Neuladen und keine JS-Fehler im Test. 73,21 s Aufnahme mit Spielton und zwei synthetisch gesprochenen Testfragen. Vosk erkannte erste Frage schlecht („video liest lieben mal acht“), zweite fast korrekt; KI reagierte passend auf erhaltenen, aber falsch transkribierten Text. Rohaufnahme Spitze 0 dBFS, stille Umgebung; nicht als zufriedenstellende Spracherkennung ausgeben. Artefakt https://github.com/repsivgame-ship-it/schoolsim-preview/actions/runs/49101022433/artifacts/16670960771. Sichtprüfung: Wochenplan tatsächlich lesbar an Wand, Tafel verdeckt Schüler nicht mehr. Im Testtext war Zeilenumbruch versehentlich als Literal gesetzt; Testskript korrigiert.
+- Separater Test der Speicher-/Kollisionskorrektur (Commit f31ca5e7efc5e7e56abf1beac9d1addee6173f6b), Run 49101173731 erfolgreich: alte Offline-Antwort, alte Frage, Vertrauen, Chemie aus Tagesplan, neue Offline-Antwort, geänderter Wochenplan nach Reload erhalten, keine JS-Fehler. Artefakt https://github.com/repsivgame-ship-it/schoolsim-preview/actions/runs/49101173731/artifacts/16670756439.
+- Verbesserter neuraler Sprachtest mit Whisper/Piper, aktueller Build, Audio-Limiter und tatsächlicher Mikrofon-Audiodatei: Run 49101528203 zum Zeitpunkt dieses Eintrags noch nicht abgeschlossen. Keine Erfolgsmeldung ohne Log- und Medienprüfung.
+- Online/Offline-Tests sind gezielte Browserregressionen, keine vollständige Abnahme aller Features; physische Geräte und menschliche Stimme noch nicht unabhängig getestet.
+
+---
+
 # SchoolSim – Übergabe v0.16 (13.12.2026)
 Aktuell **v0.16**, main, lehrer-simulator/index.html. Spiel-Commit bc51f29453f02b1f23d39ab8ac16a41dfcd682ea; Blob 815b1fe01cc74c28a9c6fa31cb8e6e63b77d5931. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/ (Auslieferung nicht erneut verifiziert).
 
