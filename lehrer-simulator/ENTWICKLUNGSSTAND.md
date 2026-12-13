@@ -1,3 +1,17 @@
+# SchoolSim – Übergabe v0.18 (13.12.2026)
+Browser-Kern auf main: 5903f80f081330626cfdf5a496f4d5a4c16ef0ce, Blob 32aad26f833477f9fd51a013a4cad4b80c5f590b. Pocket-only Gateway: 57208db723a0000a1bd854b5baee40906e84bdec. Lokales Komplettpaket enthält darüber hinaus wiederhergestellte private Modellgewichte und sechs Presets, Original-NaWi-Geometrie, lokale Start-/Installationsskripte, sichtbare Kollegen und Sitzübergänge. Diese Binärdateien und lokalen Ergänzungen sind nicht alle auf GitHub Pages verfügbar. Pages-Auslieferung nicht erneut verifiziert.
+
+- Notenbuch mit Noten 1–6, Gewichtung, Arbeitsblattnoten, bearbeitbaren Zeugnisnoten und Archiv; Halbjahreswechsel nach Zeugnis je Schüler, Klassenaufstieg bis 13 und Abschlusslogik. Vollständigen Mehrjahresverlauf noch nicht durchgespielt.
+- Fachbezogene Lernentwicklung, Motivation, Energie, Selbstvertrauen, Interessen, Peer-Beziehungen, Konfliktvermittlung, Gruppeninteraktion, eigene Methoden und vier Kollegen mit persistenten Gesprächen. Keine Lehrerkonferenz.
+- Computerraum neu gebaut; NaWi-Original aus altem Build22 in lokales Paket übernommen, 1320 Dreiecke, Decke/Lichter ergänzt. Stilisiert, Gehphasen 4→8, lokale Sitzübergänge erste Ausbaustufe, keine vollständige Rig-Animation.
+- Lautstärke-Voreinstellung 86 %, Stimmen 100 % für neue Einstellungen; vorhandene Lautstärkepräferenzen bleiben. Reale Schulgeräusche konnten nicht heruntergeladen werden (Run 49103471413 fehlgeschlagen), weiterhin synthetische Umgebung.
+- Original Pocket TTS: Modellpack aus Nutzerbibliothek, sechs Presets Alba, Anna, Vera, Charles, Paul, Jürgen. Alle sechs tatsächlich WAV-generiert und Pegel angepasst. Teilweise EOS-Warnungen; keine vollständige subjektive Qualitätsabnahme. Lokaler /api/tts-Test HTTP 200, echter Pocket-Header; kein eSpeak-Fallback. Auf Pages ohne lokales Backend lesbare Antworten.
+- whisper.cpp upstream kompiliert: erster Build inkompatible glibc, zweiter Ubuntu22.04-Build erfolgreich (Run 49103625335, Artifact 16671069349). Lokaler /api/stt-Test mit erzeugtem WAV: „Guten Morgen. Ich habe eine Frage.“ korrekt. Komplettpaket Linux-x86_64-Binary, Modell, Quellcode, Installationsskript; Windows/Mac nicht getestet.
+- Browserregression 49103153659, Job 151045653783, erfolgreich: alter v0.17-Spielstand, Noten, Zeugnisse, Lernhilfe, Gruppe, Konflikt, Methode, Kollege, Fachräume (NaWi-Fallback), Halbjahr, Reload, 0 JS-Fehler. Lokale zusätzliche Rendererprüfung mit Originalraum und Computerraum bestanden. Tatsächliche Browseraufnahme 66 Sekunden mit aufgezeichnetem Spielton; Mikrofon-Dialog in isolierter Testumgebung nicht erfolgreich, keine behauptete Live-Sprachkette. Pocket/STT separat lokal getestet, noch keine echte Geräteabnahme.
+- Lokale ZIPs: Lehrer-Simulator-v0.18-Komplett.zip (328605030 Bytes), Lehrer-Simulator-v0.18.zip (Code ohne große Modelle). Private Gewichte nicht ins öffentliche Repo. Beim Wechsel Pages → localhost Spielstand zuvor exportieren/importieren, da getrennte Browser-Origin.
+
+---
+
 # SchoolSim – Übergabe v0.17 (13.12.2026)
 Aktuell **v0.17**, main, lehrer-simulator/index.html. Spiel-Commit 2e204ac6d7f9e25d54cc4c20b87530f56ecd9f65, Blob f465cd0431a521a5e199186facfebb077f5ca4a7. Optionaler lokaler Sprachserver speech_gateway17.py, Commit 3236884dab278d642c2f9132e37397c7e8cd41ec. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/ (erneute Auslieferung nicht verifiziert).
 
