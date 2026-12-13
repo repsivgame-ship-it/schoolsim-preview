@@ -1,0 +1,80 @@
+[
+  {
+    "id": "blockrun",
+    "url": "https://blockrun.ai/api/v1/chat/completions",
+    "model": "nvidia/nemotron-3.5-bolt",
+    "group": "BlockRun",
+    "timeout": 12000
+  },
+  {
+    "id": "kiloauto",
+    "url": "https://ai-gateway.kilo.ai/api/v1/chat/completions",
+    "model": "kilo-auto/free",
+    "group": "Kilo",
+    "timeout": 16000
+  },
+  {
+    "id": "ovh",
+    "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+    "model": "gpt-oss-120b",
+    "group": "OVHcloud",
+    "timeout": 15000
+  },
+  {
+    "id": "brsuper",
+    "url": "https://blockrun.ai/api/v1/chat/completions",
+    "model": "nvidia/nemotron-3-super-120b",
+    "group": "BlockRun",
+    "timeout": 12000
+  },
+  {
+    "id": "brmini",
+    "url": "https://blockrun.ai/api/v1/chat/completions",
+    "model": "nvidia/minimax-m3.1-flash",
+    "group": "BlockRun",
+    "timeout": 16000
+  },
+  {
+    "id": "brstep",
+    "url": "https://blockrun.ai/api/v1/chat/completions",
+    "model": "stepfun/step-5-preview",
+    "group": "BlockRun",
+    "timeout": 16000
+  },
+  {
+    "id": "brink",
+    "url": "https://blockrun.ai/api/v1/chat/completions",
+    "model": "thinkingmachines/inkling-2-small",
+    "group": "BlockRun",
+    "timeout": 16000
+  },
+  {
+    "id": "blockrun2",
+    "url": "https://blockrun.ai/api/v1/chat/completions",
+    "model": "nvidia/nemotron-3.5-lightning",
+    "group": "BlockRun",
+    "timeout": 14000
+  },
+  {
+    "id": "kilolight",
+    "url": "https://ai-gateway.kilo.ai/api/v1/chat/completions",
+    "model": "nvidia/nemotron-3.5-lightning:free",
+    "group": "Kilo",
+    "timeout": 20000
+  },
+  {
+    "id": "ovh2",
+    "url": "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions",
+    "model": "gpt-oss-20b",
+    "group": "OVHcloud",
+    "timeout": 14000
+  },
+  {
+    "id": "horde",
+    "url": "https://oai.aihorde.net/v1/chat/completions",
+    "model": "koboldcpp/gemma-4-E4B-it",
+    "group": "AI Horde",
+    "timeout": 35000,
+    "publicToken": "0000000000"
+  }
+]
