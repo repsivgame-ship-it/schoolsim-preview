@@ -1,5 +1,21 @@
-# SchoolSim – kompakte Übergabe (13.12.2026)
-Aktuell **v0.14**. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/
+# SchoolSim – Übergabe v0.15 (13.12.2026)
+Aktuell **v0.15**, auf main des bestehenden Lehrer-Simulators. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/
+Spiel-Commit: 455a84872705b2b59f93a86854551d565adf7924, Blob: 5254cec4a29094bcac6014325c54b05744b1d606, Pfad lehrer-simulator/index.html. Andere SchoolSim-Hauptseite unverändert. Pages-Auslieferung noch nicht unabhängig verifiziert.
+
+## v0.15 – Änderungen
+- Schüler: feinere prozedurale Geometrie, vierphasiger Gehzyklus mit Arm-/Beinschwung und Fußhebung, Ausrichtung in Gehrichtung (WebGL und Software-Rasterung), begrenzter Mesh-Cache. Keine neuen rigged GLB-Charaktere; Grafik noch stilisiert, keine visuelle Abnahme. Bestehende Meldungs-, Sprech-, Schreib- und Emotionsanimationen erhalten.
+- Standard-Gamepad: Analogsticks für Bewegung/Kamera, A Interaktion/Bestätigung, B zurück, X Klassenliste, Y Materialien, LB Kamera, RB Schulbereiche, Start Einstellungen, Steuerkreuz Menüfokus. Texteingabe weiterhin Tastatur/Mikrofon. Simuliertes Gamepad im Browsertest bestanden, kein physischer Controller getestet.
+- Offline: lokale Antworten anhand einfacher Rechenregeln (auch Zahlwörter), Aufgabenmaterial, Fähigkeit/Konzentration und Gesprächsregeln. Schwache Schüler häufiger unsicher/falsch, keine vorgetäuschte allgemeine Offline-LLM. Freie schriftliche Korrektur plus rote Freihand-Vektorskizzen im Spielstand, Rückgängig/Löschen. 110 vorhandene Materialien bleiben.
+- Partner-/Gruppenarbeit: tatsächliche individuelle Abgaben werden in Gruppenfolien zusammengeführt; Folien je Gruppe ansehen, projizieren, Schüler vorne präsentieren lassen, vorlesen, Rückmeldung. Online echte KI-Folien je Gruppe auf Abruf. Freie Offline-Themen ohne Aufgabenmaterial bleiben eingeschränkt. Gruppendaten in life11.
+- Pausen: Fluraufsicht zusätzlich zur Mensa; Schüler unterhalten sich und laufen im Flur/Schulhof. Essenwerfen maximal einmal pro regulärer Pause, Geräusch-/Lachereignisse und Ausgrenzung selten, Intervention mit Unterstützung der betroffenen Person, Vorfälle gespeichert. Handyregel kann verletzt werden. Lachgeräusch ist leise synthetisch, kein echtes aufgenommenes Schülerlachen. Originalmodell school-corridor-with-lockers.glb (Innerscene CC0 laut altem Manifest, 530352 B, SHA256 902971757e4febe8998a8ed779c8b72838c79d232893d610f270feee4d6c4917) im Altinventar nachgewiesen; tatsächliche GLB-Datei nicht aus den GitHub-Pfaden abrufbar, daher vorhandenen prozeduralen Flur verwendet. Originalasset nicht als importiert ausgeben.
+- Online-Latenz: zuletzt erfolgreiche Gratis-Route zuerst, Dialog-Timeout je Route max. 8,5 s, Gesamtbudget ca. 26 s (Material-/Abgabenanfragen weiter bis 65 s), kürzeres Antwortlimit. Lokaler TTS-Wartepfad 4,5 s bis Systemstimmen-Fallback; leicht variierende Stimmen. Kein Versprechen über tatsächliche Antwortzeiten aller Anbieter.
+- QA: 12 isolierte Logiktests + zusätzlicher Zahlworttest bestanden, vollständiger JS-Syntaxcheck bestanden. Neuer GitHub-Actions-Workflow auf qa/free-ai-probe, Commit a0a2f04029d2b7dd94aca1c1700b6459827f17c8, Run https://github.com/repsivgame-ship-it/schoolsim-preview/actions/runs/49093697872. Offline-Browsertest erfolgreich (lokale Antwort, Partner-/Gruppenarbeit, Präsentation, freie Korrektur, Flur, Intervention, simuliertes Gamepad, keine POST-Anfragen oder JS-Fehler). Online-Test beim letzten Abruf noch laufend. ZIP-Artefakt vorgesehen, noch nicht bestätigt. Neues Gameplay >60 s mit Spielton nicht erzeugt.
+- Offene Punkte: echte hochwertige Schüler-/Raumassets und Skelettanimationen, natürliche Tonaufnahmen, tatsächliche TTS-/Mikrofon-/Gamepad-/XR-Gerätetests, Live-Latenzmessungen, vollständige Funktionsabnahme und Gameplayvideo.
+
+---
+
+# Historischer Stand v0.14 – 13.12.2026
+Damals **v0.14**. Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/
 Repository: repsivgame-ship-it/schoolsim-preview, main, lehrer-simulator/index.html. Commit 45367a7928718a14e673f03cf1fdbfc0d58fb52d, Blob 6b77a906bcfb1b37e5da576bd6a3b0f632a0e30a. Live-Hash-Prüfung erfolgreich (Run 49092925427). Lokaler Build: Lehrer-Simulator-v0.14.html/.zip. Alte Lehrer-Simulator-Version unter diesem Pfad darf ersetzt werden, andere SchoolSim-Hauptseite separat.
 
 ## Spiel
