@@ -1,0 +1,106 @@
+name: Teacher v0.17 voice gameplay and save migration
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/teacher-v017-qa.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 02da7f0c5ab518cf66cd86ac63ad9ed98d5aa8d6
+          fetch-depth: 0
+      - name: Install browser and speech utilities
+        run: |
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install ffmpeg
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
+          python -m venv /tmp/voiceenv
+          /tmp/voiceenv/bin/pip install -q vosk
+          curl -fL --retry 2 -o /tmp/vosk.zip https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip
+          unzip -q /tmp/vosk.zip -d /tmp
+          espeak-ng -v de+m3 -s 135 -w /tmp/question.wav 'Wie viel ist sieben mal acht?'
+          ffmpeg -y -loglevel error -i /tmp/question.wav -af 'adelay=300,apad' -t 7 -ar 48000 -ac 1 -c:a pcm_s16le /tmp/teacher.wav
+          espeak-ng -v de+m3 -s 135 -w /tmp/followup.wav 'Kannst du mir erklären, wie du gerechnet hast?'
+      - name: Start real voice and AI gateway
+        run: |
+          git show bc51f29453f02b1f23d39ab8ac16a41dfcd682ea:lehrer-simulator/index.html > /tmp/old-v016.html
+          SCHOOLSIM_VOSK=/tmp/vosk-model-small-de-0.15 SCHOOLSIM_QA_OLD=/tmp/old-v016.html /tmp/voiceenv/bin/python lehrer-simulator/speech_gateway17.py > /tmp/qa17.log 2>&1 &
+          for i in $(seq 1 40); do curl -fs http://127.0.0.1:8765/api/speech-status && break; sleep 1; done
+      - name: Verify old saves, real speech recognition, live dialogue and wall timetable
+        run: |
+          mkdir -p qa-output raw-video
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-audio-capture=/tmp/teacher.wav']});
+            const ctx=await b.newContext({viewport:{width:1280,height:720},permissions:['microphone']});
+            const old=await ctx.newPage();
+            await old.goto('http://127.0.0.1:8765/old');await old.waitForFunction(()=>typeof classStats16==='function');
+            await old.locator('#startAge16').fill('42');await old.locator('[data-mode09=offline]').click();
+            await old.evaluate(()=>{students[0].rapport=83;students[0].trust=83;students[0].history.push({role:'user',content:'Alter Spielstand 0.16'});schoolData.schedule[0]='Chemie';saveAll12(false)});
+            await old.close();
+            const p=await ctx.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto('http://127.0.0.1:8765/');await p.waitForFunction(()=>typeof timetableMenu17==='function');
+            assert(await p.evaluate(()=>teacherProfile16.age===42&&students[0].rapport===83&&students[0].history.some(h=>h.content==='Alter Spielstand 0.16')&&schoolData.week17[0][0]==='Chemie'&&JSON.parse(localStorage.getItem('teacherSlot12-default')).gameVersion==='0.16'));
+            console.log('V017_OLD_SAVE_OK');
+            // Start the video only for the current version; transfer the exact old browser storage.
+            const state=await ctx.storageState();await ctx.close();
+            const recctx=await b.newContext({viewport:{width:1280,height:720},permissions:['microphone'],storageState:state,recordVideo:{dir:'raw-video',size:{width:1280,height:720}}});
+            const q=await recctx.newPage();q.on('pageerror',e=>errors.push(String(e)));
+            try{
+              await q.goto('http://127.0.0.1:8765/');await q.waitForFunction(()=>localSTT17===true);
+              await q.locator('[data-mode09=free]').click();await q.waitForTimeout(1000);
+              await q.evaluate(()=>{window.recDest17=audio.createMediaStreamDestination();master.connect(recDest17);musicGain13.connect(recDest17);ambientGain13.connect(recDest17);voiceGain17=audio.createGain();voiceGain17.gain.value=1;voiceGain17.connect(audio.destination);voiceGain17.connect(recDest17);window.chunks17=[];window.recorder17=new MediaRecorder(recDest17.stream);recorder17.ondataavailable=e=>chunks17.push(e.data);recorder17.start();const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async(...args)=>{let stream=await original(...args);let mic=audio.createMediaStreamSource(stream);mic.connect(recDest17);window.qaMic17=mic;return stream}});
+              await q.screenshot({path:'qa-output/01-classroom.png'});
+              await q.evaluate(()=>timetableMenu17());await q.locator('#day17').selectOption('2');await q.locator('#periods17 select').first().selectOption('Physik');await q.locator('#weekSave17').click();
+              assert(await q.evaluate(()=>JSON.parse(localStorage.getItem('school06-'+classId)).week17[2][0]==='Physik'));
+              await q.screenshot({path:'qa-output/02-week-editor.png'});await q.waitForTimeout(4000);
+              await q.locator('#lookWeek17').click();await q.waitForTimeout(3500);await q.screenshot({path:'qa-output/03-wall-timetable.png'});
+              await q.evaluate(()=>{camera.x=teacherPos.x=0;camera.z=teacherPos.z=4.35;camera.yaw=0;camera.pitch=-.04;openChat(students[0]);voiceView12(true);$('loop13').checked=false});
+              const t=Date.now();await q.locator('#talk12').click();
+              await q.waitForFunction(()=>selected.history.some(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale')),null,{timeout:65000});
+              let a=await q.evaluate(()=>selected.history.slice(-2));console.log('V017_REAL_MIC_DIALOG',Date.now()-t,JSON.stringify(a));assert(a[0].role==='user'&&/sieben|acht|viel|mal/i.test(a[0].content));
+              await q.waitForFunction(()=>!speaking13,null,{timeout:25000});await q.screenshot({path:'qa-output/04-spoken-answer.png'});await q.waitForTimeout(3500);
+              const second=Array.from(fs.readFileSync('/tmp/followup.wav'));
+              await q.evaluate(async bytes=>{let blob=new Blob([new Uint8Array(bytes)],{type:'audio/wav'}),url=URL.createObjectURL(blob),el=new Audio(url),src=audio.createMediaElementSource(el);src.connect(audio.destination);src.connect(recDest17);await el.play();await new Promise(r=>el.onended=r);URL.revokeObjectURL(url);await transcribe17(blob,selected)},second);
+              await q.waitForFunction(()=>selected.history.filter(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale')).length>=2,null,{timeout:65000});
+              let a2=await q.evaluate(()=>selected.history.slice(-2));console.log('V017_REAL_AUDIO_FOLLOWUP',JSON.stringify(a2));
+              await q.waitForFunction(()=>!speaking13,null,{timeout:25000});await q.waitForTimeout(4000);
+              await q.evaluate(()=>{$('panel').hidden=true;lab.board='Mathematik\\n7 × 8 = 56\\nErkläre deinen Rechenweg.';students[0].pose='board';lookBoard()});await q.waitForTimeout(5000);await q.screenshot({path:'qa-output/05-board-depth.png'});
+              await q.evaluate(()=>{soundTimes11.bell=-10000;gong13();lastSoft=''});await q.waitForTimeout(3000);
+              await q.evaluate(()=>{for(let [i,k] of ['paper','chair','step','write','chatter'].entries())setTimeout(()=>{soundTimes11[k]=-10000;playSound(k)},i*1400)});await q.waitForTimeout(9000);
+              const bytes=await q.evaluate(async()=>{await new Promise(r=>{recorder17.onstop=r;recorder17.stop()});return Array.from(new Uint8Array(await new Blob(chunks17,{type:'audio/webm'}).arrayBuffer()))});
+              fs.writeFileSync('qa-output/game-audio.webm',Buffer.from(bytes));
+              assert.deepEqual(errors,[]);await q.evaluate(()=>saveAll12(false));
+              await q.reload();await q.waitForFunction(()=>typeof timetableMenu17==='function');assert(await q.evaluate(()=>schoolData.week17[2][0]==='Physik'&&students[0].history.some(h=>h.content==='Alter Spielstand 0.16')));
+              console.log('V017_BROWSER_OK: real mic STT, real live AI two turns, real local speech, timetable wall, legacy save, reload, no JS errors');
+            }finally{await recctx.close();await b.close()}
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Export recorded gameplay and sound sample
+        if: always()
+        run: |
+          cat /tmp/qa17.log | tail -60
+          video=$(find raw-video -name '*.webm' | head -1)
+          if [ -n "$video" ] && [ -s qa-output/game-audio.webm ]; then
+            ffmpeg -y -loglevel error -i "$video" -itsoffset 3 -i qa-output/game-audio.webm -map 0:v -map 1:a -c:v libx264 -preset fast -crf 24 -c:a aac -b:a 128k -movflags +faststart -shortest qa-output/Lehrer-Simulator-v0.17-Gameplay.mp4
+            ffmpeg -y -loglevel error -sseof -12 -i qa-output/game-audio.webm -c:a libmp3lame -b:a 128k qa-output/Lehrer-Simulator-v0.17-Soundprobe.mp3
+            ffprobe -v error -show_entries format=duration -of default=nw=1 qa-output/Lehrer-Simulator-v0.17-Gameplay.mp4
+            ffmpeg -hide_banner -i qa-output/game-audio.webm -af volumedetect -f null - 2>&1 | grep -E 'mean_volume|max_volume'
+          fi
+      - name: Build exact version ZIP
+        if: always()
+        run: |
+          mkdir -p qa-output
+          cd lehrer-simulator
+          zip -q -r ../qa-output/Lehrer-Simulator-v0.17.zip . -x '*.zip'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Teacher-Simulator-v0.17-media-and-QA
+          path: qa-output
