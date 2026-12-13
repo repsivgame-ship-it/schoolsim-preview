@@ -1,4 +1,4 @@
-name: v0.24 full online classroom gameplay
+name: v0.25 full mathematics lesson with live AI
 on:
   push:
     branches: [v0.24-classroom-life]
@@ -8,16 +8,17 @@ permissions:
 jobs:
   record:
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 8bb85ee526e9708158cce7353306ae10c2617e0b
+          ref: 50685aac68762ff3853f1c2b4897f39d65ffc4ea
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Install recording and actual German Pocket TTS
         run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
           npm install --no-save --ignore-scripts playwright
           npx playwright install ffmpeg
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
@@ -93,22 +94,30 @@ jobs:
             ctx=await browser.newContext({viewport:{width:1280,height:720},recordVideo:{dir:'raw-video',size:{width:1280,height:720}}});p=await ctx.newPage();const start=Date.now();p.on('pageerror',e=>errors.push(String(e)));
             await p.exposeFunction('saveAudioChunk24',bytes=>fs.appendFileSync('qa-output/game-audio.webm',Buffer.from(bytes)));
             p.on('response',r=>{if(r.url().endsWith('/api/tts'))speech.push({status:r.status(),engine:r.headers()['x-schoolsim-tts'],body:r.request().postDataJSON()})});
-            await p.goto('http://127.0.0.1:8765');await p.locator('#num09').fill('12');await p.locator('#startStyle16').selectOption('veryStrict');await p.locator('#tts09').check();await p.locator('[data-mode09=free]').click();await p.waitForFunction(()=>started09&&online&&students.length===12&&voice);
+            await p.goto('http://127.0.0.1:8765');await p.locator('#num09').fill('12');await p.locator('#startStyle16').selectOption('fair');await p.locator('#tts09').check();await p.locator('[data-mode09=free]').click();await p.waitForFunction(()=>started09&&online&&students.length===12&&voice);
             await p.evaluate(()=>{window.capture24=audio.createMediaStreamDestination();master.connect(capture24);ambientGain13.connect(capture24);musicGain13.connect(capture24);const connect=connectVoice17;let attached=false;connectVoice17=function(a){connect(a);if(voiceGain17&&!attached){voiceGain17.connect(capture24);attached=true}};window.audioWrite24=Promise.resolve();window.rec24=new MediaRecorder(capture24.stream);rec24.ondataavailable=e=>{audioWrite24=audioWrite24.then(async()=>window.saveAudioChunk24(Array.from(new Uint8Array(await e.data.arrayBuffer()))))};rec24.start(500)});
             offset=(Date.now()-start)/1000;write();const wait=ms=>p.waitForTimeout(ms);const pic=n=>p.screenshot({path:'qa-output/'+n+'.png'});
             // Scripted input of spoken teacher lines, no fake microphone claim; actual TTS and live AI.
             async function say(t){await p.evaluate(t=>{selected=whole;void send(t)},t);await p.waitForFunction(()=>!talking20,null,{timeout:100000});let d=await p.evaluate(()=>({mode:online?'online':'offline',subject,speaker:$('speaker20').textContent,text:$('subtitle20').textContent,source:students.find(x=>x.name===lesson20.lastSpeaker)?.history.filter(h=>h.role==='assistant').at(-1)?.source}));dialogue.push({teacher:t,...d});write();console.log('DIALOGUE',JSON.stringify(d));}
-            await p.evaluate(()=>teacherView24('overview'));await wait(4500);await pic('01-klasse');
-            checks.push(await p.evaluate(()=>({style:teacherProfile16.style,desks:desks24(students).length,students:students.length,realRoom:!!realRoom24})));
-            await say('Guten Morgen, liebe Klasse. Wir beginnen mit Mathematik.');await wait(5000);assert.equal(await p.locator('#subject').textContent(),'Mathematik');
-            await say('Was ist sieben mal fünf?');await wait(4000);let n=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name);if(n){await say(n);await wait(4500)}await pic('02-online');
-            await p.evaluate(()=>{let sh=gradeSheet23(8,'Mathematik');sh.medium23='paper';sh.duration=5;lab.sheets.push(sh);distribute(sh.id);closePanels20()});
-            await wait(6000);await pic('03-arbeitsphase');await p.locator('#skipWork23').click();await wait(3500);
-            await p.evaluate(()=>{let p=students.find(x=>!x.out);help24(p)});await wait(2500);await p.locator('#pupilActions24').getByRole('button',{name:'Heft ansehen'}).click({timeout:8000});await wait(3500);await pic('04-heft');await p.locator('#closeWork').click();await p.evaluate(()=>{closePanels20();teacherView24('overview')});
-            await wait(3500);let active=await p.evaluate(()=>students.find(x=>!x.out).name);await say(active+', wie bist du bei der Aufgabe vorgegangen?');await wait(5000);await pic('05-online-hilfe');
-            await say('Holt bitte eure Hefte raus.');await wait(3500);
-            await p.locator('#desk24').click({timeout:8000});await p.locator('#deskAttendance24').click();await wait(4000);await pic('07-anwesenheit');await p.locator('#attendanceBack24').click();await p.locator('#deskGroups24').click();await p.evaluate(()=>teacherView24('overview'));await wait(6000);await pic('06-gruppen');
-            checks.push(await p.evaluate(()=>({online,groupYaw:students.map(p=>p.seatYaw24),absent:students.filter(p=>p.absent24).length,source:students.flatMap(p=>p.history.filter(h=>h.role==='assistant').map(h=>h.source)),subject})));write();
+            await p.evaluate(()=>teacherView24('overview'));await wait(4000);await pic('01-klasse');
+            const gain=()=>p.evaluate(()=>ambientGain13.gain.value);
+            const phaseCheck=async(label,expected)=>{await wait(1000);let r=await p.evaluate(()=>({phase,quiet:!!schoolData.quiet25,gain:ambientGain13.gain.value}));checks.push({label,...r});if(expected==='silent')assert(r.gain<.0005);if(expected==='audible')assert(r.gain>.002);write();};
+            await say('Guten Morgen, liebe Klasse. Wir beginnen heute mit Mathematik. Es geht um Prozentrechnung.');await wait(4000);await phaseCheck('Lehrgespräch','silent');
+            await say('Bitte seid alle leise und hört mir zu.');await wait(2500);await phaseCheck('Ruheanweisung','silent');
+            await say('Stellt euch vor, ein Pullover kostet 40 Euro. Im Angebot ist er um 25 Prozent reduziert. Wer weiß, wie viel Rabatt das sind?');await wait(3500);
+            let name=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name||students.find(x=>!x.out).name);await say(name);await wait(3500);await pic('02-einstieg');
+            await say(name+', wie hast du das ausgerechnet?');await wait(4000);
+            await say('Gut. Ein Viertel von 40 Euro sind 10 Euro. Wir ziehen die 10 Euro vom ursprünglichen Preis ab.');
+            await p.evaluate(()=>{lab.board='Prozentrechnung\n25 % = 25/100 = 1/4\n40 € × 0,25 = 10 € Rabatt\n40 € − 10 € = 30 €';labSave();});await wait(3500);
+            await say('Bearbeitet bitte zuerst alleine die drei Aufgaben auf dem Arbeitsblatt. Rechnet im Heft.');await p.evaluate(()=>{let sh={id:id11(),title:'Prozentrechnung im Alltag',subject:'Mathematik',kind:'Arbeitsblatt',medium23:'paper',duration:10,rows:[{q:'20 % von 50 € sind wie viel?',a:'10 €',b:'20 €'},{q:'Eine Jacke kostet 80 €, 25 % Rabatt. Neuer Preis?',a:'60 €',b:'55 €'},{q:'Ein Fahrrad kostet 200 €, der Preis steigt um 10 %. Neuer Preis?',a:'220 €',b:'210 €'}]};lab.sheets.push(sh);distribute(sh.id);closePanels20()});await wait(6000);await phaseCheck('Einzelarbeit','audible');await pic('03-einzelarbeit');await p.locator('#skipWork23').click();await wait(3500);
+            let pair=await p.evaluate(()=>students.filter(p=>!p.out).slice(0,3).map(p=>p.name));await say(pair[0]+' und '+pair[2]+', arbeitet jetzt bitte zusammen.');await wait(4000);await phaseCheck('Partnerarbeit','audible');let group=await p.evaluate(n=>groupsData15().groups.find(g=>g.members.includes(n)),pair[0]);assert(group.members.includes(pair[2]));checks.push({assignedPair:group.members});write();await pic('04-partnerarbeit');
+            await say('Vergleicht eure Rechenwege und erklärt euch gegenseitig die zweite Aufgabe.');await wait(6000);
+            await say('Jetzt bitte alle wieder leise sein.');await wait(3500);await phaseCheck('Ruhe während Partnerarbeit','silent');
+            await say('Wir besprechen die Ergebnisse.');await wait(3500);await phaseCheck('Ergebnissicherung','silent');
+            await say('Was kostet die Jacke nach dem Rabatt?');await wait(2500);name=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name||students.find(x=>!x.out).name);await say(name);await wait(3500);
+            await say('Arbeitet jetzt in Dreiergruppen. Findet ein eigenes Beispiel für einen Rabatt und berechnet den neuen Preis.');await wait(4500);await phaseCheck('Dreiergruppen','audible');await pic('05-gruppenarbeit');checks.push(await p.evaluate(()=>({groups:groupsData15().groups.map(g=>g.members)})));
+            await say('Bitte alle nach vorne schauen. Wir sammeln die Ergebnisse.');await wait(3500);await phaseCheck('Abschlussbesprechung','silent');name=await p.evaluate(()=>students.find(x=>!x.out).name);await say(name+', nenne bitte ein eigenes Beispiel für einen Rabatt und erkläre deinen Rechenweg.');await wait(4000);
+            await say('Sehr gut. Als Hausaufgabe findet ihr ein weiteres Rabattbeispiel. Wir machen nächste Stunde damit weiter.');await wait(3000);await say('Die Stunde ist zu Ende. Ihr habt Pause.');await wait(5000);await pic('06-stundenende');checks.push(await p.evaluate(()=>({phase,lessonActive:lesson20.active,clock:$('clock').textContent,subject})));write();assert.equal(await p.evaluate(()=>phase),'Pause');
           }finally{if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Export playable MP4 and proof
@@ -121,10 +130,10 @@ jobs:
           if [ -s qa-output/game-audio.webm ] && [ -f qa-output/timeline.json ]; then
             offset=$(python -c 'import json;print(json.load(open("qa-output/timeline.json"))["offset"])')
             delay=$(python -c 'import json;print(round(json.load(open("qa-output/timeline.json"))["offset"]*1000))')
-            ffmpeg -y -i "$v" -i qa-output/game-audio.webm -map 0:v -map 1:a -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -af "adelay=${delay}:all=1,volume=1.6,alimiter=limit=0.9:level=false,apad" -shortest qa-output/Lehrer-Simulator-v024-Online.mp4
+            ffmpeg -y -i "$v" -i qa-output/game-audio.webm -map 0:v -map 1:a -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -af "adelay=${delay}:all=1,volume=1.6,alimiter=limit=0.9:level=false,apad" -shortest qa-output/Lehrer-Simulator-v025-Schulstunde.mp4
           fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Teacher-v024-online-full
+          name: Teacher-v025-complete-lesson
           path: qa-output
