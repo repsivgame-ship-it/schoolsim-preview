@@ -1,0 +1,27 @@
+name: Build whisper.cpp for local speech
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/whisper-v018.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Fetch and build upstream
+        run: |
+          git clone --depth 1 https://github.com/ggml-org/whisper.cpp.git /tmp/whisper
+          cd /tmp/whisper
+          git rev-parse HEAD
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF -DWHISPER_BUILD_TESTS=OFF
+          cmake --build build --config Release -j 4 --target whisper-cli
+          bash models/download-ggml-model.sh base-q5_1
+          mkdir -p "$GITHUB_WORKSPACE/whisper-linux"
+          cp build/bin/whisper-cli models/ggml-base-q5_1.bin LICENSE "$GITHUB_WORKSPACE/whisper-linux/"
+          build/bin/whisper-cli --version
+      - uses: actions/upload-artifact@v4
+        with:
+          name: whisper-cpp-linux-base-q5_1
+          path: whisper-linux
