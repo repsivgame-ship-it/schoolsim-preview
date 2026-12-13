@@ -1,0 +1,55 @@
+name: v0.22 browser class size and speech dispatch
+on:
+  push:
+    branches: [v0.22-voice]
+    paths: ['.github/workflows/teacher-v022.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0ff3b5531c9b82d42e12ce9eb2c176386854095c
+      - run: npm install --no-save --ignore-scripts playwright
+      - name: Browser regressions (device speech API instrumented)
+        run: |
+          python -m http.server 8780 --bind 127.0.0.1 > /tmp/teacher22.log 2>&1 &
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict');
+          (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+          try{
+            for(const n of [1,2,12,25]){
+              const context=await browser.newContext({viewport:{width:1280,height:720}});
+              await context.addInitScript(()=>{
+                window.__utterances=[];
+                const voices=[{name:'Anna',lang:'de-DE'},{name:'Stefan',lang:'de-DE'}];
+                class Utterance {constructor(text){this.text=text}}
+                Object.defineProperty(window,'SpeechSynthesisUtterance',{configurable:true,value:Utterance});
+                Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{getVoices:()=>voices,speak:u=>{window.__utterances.push({text:u.text,name:u.voice.name});u.onstart?.();setTimeout(()=>u.onend?.(),40)},cancel(){},resume(){},addEventListener(){},removeEventListener(){}}});
+              });
+              const p=await context.newPage(),errors=[];p.on('pageerror',e=>errors.push(String(e)));
+              await p.goto('http://127.0.0.1:8780/lehrer-simulator/');
+              await p.locator('#num09').fill(String(n));
+              assert.equal(await p.locator('#range09').inputValue(),String(n));
+              if(n===2)await p.locator('#tts09').uncheck();
+              await p.locator('[data-mode09=offline]').click();
+              await p.waitForFunction(n=>started09&&students.length===n,n);
+              assert.equal(await p.evaluate(()=>voice),n!==2);
+              await p.locator('#startLesson20').click();
+              await p.waitForFunction(()=>lesson20.active);
+              await p.locator('#line20').fill('Mila, du hast angefangen!');
+              await p.locator('#say20').click();
+              await p.waitForFunction(()=>!talking20);
+              const result=await p.evaluate(()=>({count:students.length,voice,utterances:window.__utterances,reply:students[0].history.at(-1)?.content}));
+              assert.equal(result.count,n);
+              if(n!==2){assert.equal(result.utterances[0]?.name,'Stefan');assert.equal(result.utterances[1]?.name,'Anna');assert.equal(result.utterances[0]?.text,'Mila, du hast angefangen!');}
+              else assert.equal(result.utterances.length,0);
+              assert.match(result.reply,/gar nicht|Wieso denken Sie/);
+              assert.deepEqual(errors,[]);
+              console.log('QA22',JSON.stringify(result));await context.close();
+            }
+          }finally{await browser.close()}})().catch(e=>{console.error(e);process.exit(1)});
+          JS
