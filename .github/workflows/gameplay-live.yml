@@ -1,0 +1,118 @@
+name: Record live AI classroom gameplay
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/gameplay-live.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - run: npm install --no-save --ignore-scripts playwright
+      - name: Start live AI gateway
+        shell: bash
+        run: |
+          cat > /tmp/qa-proxy.py <<'PY'
+          import json,re,urllib.request,urllib.error
+          from pathlib import Path
+          from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+          html=Path('lehrer-simulator/index.html').read_text()
+          routes={r['id']:r for r in json.loads(re.search(r'const providers=(\[.*?\]);',html,re.S).group(1))}
+          class Handler(BaseHTTPRequestHandler):
+              def out(self,status,b,typ='application/json'):
+                  self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(b)));self.end_headers();self.wfile.write(b)
+              def do_GET(self):
+                  if self.path not in ('/','/index.html'):return self.send_error(404)
+                  self.out(200,html.encode(),'text/html; charset=utf-8')
+              def do_POST(self):
+                  p=routes.get(self.path.removeprefix('/api/chat/'))
+                  if not p:return self.send_error(404)
+                  try:
+                      n=int(self.headers['Content-Length'])
+                      if not 0<n<=40000:return self.send_error(413)
+                      body=json.loads(self.rfile.read(n));headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
+                      if p.get('publicToken'):headers['Authorization']='Bearer '+p['publicToken']
+                      if p.get('catalog'):
+                          with urllib.request.urlopen(p['catalog'],timeout=5) as r:body['model']=json.load(r)['data'][0]['id']
+                      with urllib.request.urlopen(urllib.request.Request(p['url'],json.dumps(body).encode(),headers),timeout=max(5,p['timeout']/1000-1)) as r:self.out(r.status,r.read(1000000))
+                  except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
+                  except Exception as e:self.out(502,json.dumps({'error':str(e)}).encode())
+          ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
+          PY
+          python /tmp/qa-proxy.py > /tmp/qa-proxy.log 2>&1 &
+      - name: Record actual browser play, real dialogue and game audio
+        shell: bash
+        run: |
+          mkdir -p recordings
+          node <<'JS'
+          const {chromium}=require('playwright'),fs=require('fs');
+          (async()=>{
+            const b=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});
+            const c=await b.newContext({viewport:{width:1280,height:720},recordVideo:{dir:'recordings',size:{width:1280,height:720}}});
+            await c.addInitScript(()=>{
+              window.audioParts=[];window.audioRecorder=null;
+              const old=AudioNode.prototype.connect;
+              AudioNode.prototype.connect=function(destination,...args){
+                const result=old.call(this,destination,...args);
+                if(destination===this.context.destination&&!window.audioRecorder){
+                  try{const stream=this.context.createMediaStreamDestination();old.call(this,stream);const rec=new MediaRecorder(stream.stream);rec.ondataavailable=e=>{if(e.data.size)window.audioParts.push(e.data)};rec.start(1000);window.audioRecorder=rec}catch(e){}
+                }
+                return result;
+              };
+            });
+            const p=await c.newPage();const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+            await p.goto('http://127.0.0.1:8765',{waitUntil:'domcontentloaded'});
+            await p.waitForFunction(()=>typeof startMode09==='function');
+            await p.waitForTimeout(3000);await p.locator('#tts09').uncheck();
+            await p.locator('[data-mode09="free"]').click();
+            await p.waitForTimeout(7000);
+            await p.locator('#classBtn').click();await p.waitForTimeout(2200);await p.locator('#list button').first().click();
+            let success=0;
+            async function talk(question){
+              const n=await p.evaluate(()=>selected.history.filter(x=>x.role==='assistant').length);
+              await p.locator('#say').pressSequentially(question,{delay:36});await p.locator('#send').click();
+              await p.waitForFunction(()=>!selected.pending,null,{timeout:85000});
+              const answer=await p.evaluate(n=>selected.history.filter(x=>x.role==='assistant').slice(n).at(-1),n);
+              console.log('LIVE_CHAT '+JSON.stringify({question,answer:answer||null}));
+              if(answer?.content?.trim())success++;
+              await p.waitForTimeout(7500);
+            }
+            await talk('Guten Morgen Mila! Wie geht es dir heute?');
+            await talk('Was ist sieben mal acht? Erklaer mal kurz.');
+            await talk('Gut gemacht! Welche Aufgabe wuerdest du gern als Naechstes machen?');
+            await p.screenshot({path:'recordings/live-chat.png'});
+            await p.locator('#panel [data-close]').click();await p.waitForTimeout(3000);
+            await p.keyboard.down('KeyD');await p.waitForTimeout(900);await p.keyboard.up('KeyD');
+            await p.waitForTimeout(4000);await p.locator('#cameraBtn').click();await p.waitForTimeout(7000);
+            const bytes=await p.evaluate(async()=>{if(!window.audioRecorder)return null;await new Promise(r=>{audioRecorder.onstop=r;audioRecorder.stop()});return Array.from(new Uint8Array(await new Blob(audioParts,{type:'audio/webm'}).arrayBuffer()))});
+            if(bytes)fs.writeFileSync('recordings/game-audio.webm',Buffer.from(bytes));
+            console.log('DIALOGUES_OK',success,'ERRORS',JSON.stringify(errors),'GAME_AUDIO_BYTES',bytes?.length||0);
+            await c.close();await b.close();if(success<1||errors.length)process.exitCode=1;
+          })().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Encode unaccelerated gameplay
+        if: always()
+        shell: bash
+        run: |
+          VIDEO=$(find recordings -name '*.webm' ! -name game-audio.webm | head -1)
+          if [ -n "$VIDEO" ]; then
+            if [ -s recordings/game-audio.webm ]; then
+              ffmpeg -y -i "$VIDEO" -i recordings/game-audio.webm -map 0:v -map 1:a -af apad -shortest -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -c:a aac -movflags +faststart recordings/Live-KI-Gameplay.mp4
+            else
+              ffmpeg -y -i "$VIDEO" -c:v libx264 -preset fast -crf 24 -pix_fmt yuv420p -movflags +faststart recordings/Live-KI-Gameplay.mp4
+            fi
+            ffprobe -v error -show_entries format=duration:stream=codec_type -of json recordings/Live-KI-Gameplay.mp4
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Live-KI-Gameplay
+          path: |
+            recordings/Live-KI-Gameplay.mp4
+            recordings/live-chat.png
