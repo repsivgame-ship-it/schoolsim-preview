@@ -1,0 +1,35 @@
+name: v09 anonymous dialogue checks
+on:
+  push:
+    branches: [qa/free-ai-probe]
+    paths: ['.github/workflows/free-ai-v09.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Test free routes
+        run: |
+          python - <<'PY'
+          import json,urllib.request,concurrent.futures
+          routes=[
+          ('blockrun','https://blockrun.ai/api/v1/chat/completions','nvidia/nemotron-3.5-bolt'),
+          ('brmini','https://blockrun.ai/api/v1/chat/completions','nvidia/minimax-m3.1-flash'),
+          ('brstep','https://blockrun.ai/api/v1/chat/completions','stepfun/step-5-preview'),
+          ('brink','https://blockrun.ai/api/v1/chat/completions','thinkingmachines/inkling-2-small'),
+          ('kiloauto','https://ai-gateway.kilo.ai/api/v1/chat/completions','kilo-auto/free'),
+          ('kilomini','https://ai-gateway.kilo.ai/api/v1/chat/completions','minimax/minimax-m2.1:free'),
+          ('faucet','https://api.llmfaucet.dev/v1/chat/completions','auto:smart'),
+          ('ovh','https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions','gpt-oss-120b')]
+          def test(r):
+            id,url,model=r
+            try:
+              body={'model':model,'messages':[{'role':'system','content':'Du bist Mila aus Klasse 8b. Du hast 7 mal 8 mit 54 verwechselt. Antworte in einem kurzen natürlichen deutschen Satz, nur deine Antwort.'},{'role':'user','content':'Mila, schau noch mal auf deine Rechnung. Wie viel ist 7 mal 8?'}],'max_tokens':300,'stream':False}
+              with urllib.request.urlopen(urllib.request.Request(url,json.dumps(body).encode(),{'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}),timeout=30) as f:d=json.load(f)
+              a=d['choices'][0]['message']['content'];print('PROBE '+json.dumps({'id':id,'model':d.get('model'),'answer':a},ensure_ascii=False),flush=True)
+            except Exception as e:print('PROBE '+json.dumps({'id':id,'error':str(e)}),flush=True)
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as p:list(p.map(test,routes))
+          PY
