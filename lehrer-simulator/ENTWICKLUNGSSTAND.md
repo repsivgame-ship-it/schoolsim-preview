@@ -1,3 +1,11 @@
+# Aktueller Stand – v0.12 (13.12.2026)
+Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/ · Main-Datei `lehrer-simulator/index.html`, Blob `0ddf6d6a8232496e22d41de5b8d3a3ffea8f7b17`, Commit `eeda992fa5836eb8374fddccab0612fc065b4ca4`. Lokaler Download `Lehrer-Simulator-v0.12.zip`.
+- v0.11: 110 Offline-Vorlagen (22 Fächer), Unterrichtswerkstatt, Folien und Kreativ-/Gruppenaufgaben, Klassenregeln, 12 Schulsachen mit Vergessen/Ausleihen, Schulhof/Flur/Bibliothek/Pausenaufsicht. Echter Online-Test Run 49089652115. Soundpaket fehlgeschlagen, reduzierte Synth-Sounds und eigene Dateien möglich.
+- v0.12: mehrere lokale Spielstände, Autosave 15 s, JSON-Export/Import ohne API-Schlüssel, Fortsetzen mit Klassen-/Raum-/Unterrichtszustand; Schülerbeziehungen und Ereignisgedächtnis dauerhaft, sprachbasierte Gesprächsansicht mit Browser-SpeechRecognition, Pocket TTS lokal und Systemstimme als Fallback. Formaler Sie-Modus standardmäßig, Du-Regel pro Klasse/Schüler; 25 unterschiedliche prozedurale Gesicht-/Körpermodelle, zehn Frisurvarianten. Keine fotorealistische Grafik, keine echte Hardware-Mikrofonprüfung. Lokaler UI-Test mit Speicher-Shim: 25 verschiedene Kopfgeometrien, Exportdatei, Beziehung 50→53→44, Sie/Du-Prompt; keine JS-Fehler. Reale Persistenzprüfung über GitHub Actions Run 49090738663 (Status separat prüfen).
+- Weiter: echte Ausflüge, robustere semantische Beziehungsauswertung, vollwertige Sprachdialoge, verbesserte Grafik/Sounds/Animation, Browser-TTS, XR-Hardwaretest. Vorhandene Roadmap unten.
+
+---
+
 # Lehrer-Simulator – Übergabe (13.12.2026)
 **Aktueller Build: v0.10.** Pages: https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/ . Main-Datei `lehrer-simulator/index.html`, Blob `265e90fe56ca24a250745eadc20968cde943e77f`, Commit `2b04fe905d62b38dc353d9a9cd7d8bb4da8555f4`. Lokales Paket `Lehrer-Simulator-v0.10.zip`. Ältere Teacher-Version unter diesem Pfad darf ersetzt werden; SchoolSim-Hauptseite ist separat.
 
