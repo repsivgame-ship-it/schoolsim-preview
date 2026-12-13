@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 02da7f0c5ab518cf66cd86ac63ad9ed98d5aa8d6
+          ref: 2e204ac6d7f9e25d54cc4c20b87530f56ecd9f65
           fetch-depth: 0
       - name: Install browser and speech utilities
         run: |
@@ -20,17 +20,30 @@ jobs:
           npx playwright install ffmpeg
           sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg espeak-ng
           python -m venv /tmp/voiceenv
-          /tmp/voiceenv/bin/pip install -q vosk
-          curl -fL --retry 2 -o /tmp/vosk.zip https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip
-          unzip -q /tmp/vosk.zip -d /tmp
-          espeak-ng -v de+m3 -s 135 -w /tmp/question.wav 'Wie viel ist sieben mal acht?'
+          /tmp/voiceenv/bin/pip install -q faster-whisper 'piper-tts==1.3.0' vosk
+          mkdir -p /tmp/piper-voices
+          for spec in thorsten/medium/de_DE-thorsten-medium kerstin/low/de_DE-kerstin-low; do
+            name=$(basename "$spec")
+            for ext in onnx onnx.json; do
+              curl -fL --retry 2 --max-time 120 "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/$spec.$ext?download=true" -o "/tmp/piper-voices/$name.$ext"
+            done
+          done
+          HF_HUB_DISABLE_XET=1 /tmp/voiceenv/bin/python - <<'PY'
+          from faster_whisper import WhisperModel
+          from piper import PiperVoice
+          import wave
+          WhisperModel('base',device='cpu',compute_type='int8',cpu_threads=4)
+          voice=PiperVoice.load('/tmp/piper-voices/de_DE-thorsten-medium.onnx')
+          for path,text in [('/tmp/question.wav','Wie viel ist sieben mal acht?'),('/tmp/followup.wav','Kannst du mir erklären, wie du gerechnet hast?')]:
+              with wave.open(path,'wb') as f:voice.synthesize_wav(text,f)
+          PY
           ffmpeg -y -loglevel error -i /tmp/question.wav -af 'adelay=300,apad' -t 7 -ar 48000 -ac 1 -c:a pcm_s16le /tmp/teacher.wav
-          espeak-ng -v de+m3 -s 135 -w /tmp/followup.wav 'Kannst du mir erklären, wie du gerechnet hast?'
       - name: Start real voice and AI gateway
         run: |
           git show bc51f29453f02b1f23d39ab8ac16a41dfcd682ea:lehrer-simulator/index.html > /tmp/old-v016.html
-          SCHOOLSIM_VOSK=/tmp/vosk-model-small-de-0.15 SCHOOLSIM_QA_OLD=/tmp/old-v016.html /tmp/voiceenv/bin/python lehrer-simulator/speech_gateway17.py > /tmp/qa17.log 2>&1 &
-          for i in $(seq 1 40); do curl -fs http://127.0.0.1:8765/api/speech-status && break; sleep 1; done
+          HF_HUB_DISABLE_XET=1 SCHOOLSIM_WHISPER=base SCHOOLSIM_PIPER=/tmp/piper-voices SCHOOLSIM_QA_OLD=/tmp/old-v016.html /tmp/voiceenv/bin/python lehrer-simulator/speech_gateway17.py > /tmp/qa17.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/api/speech-status && break; sleep 1; done
+          curl -fs http://127.0.0.1:8765/api/speech-status | python -c "import json,sys; d=json.load(sys.stdin); assert d['recognizer']=='Whisper' and d['synthesizer']=='Piper',d"
       - name: Verify old saves, real speech recognition, live dialogue and wall timetable
         run: |
           mkdir -p qa-output raw-video
@@ -55,7 +68,7 @@ jobs:
             try{
               await q.goto('http://127.0.0.1:8765/');await q.waitForFunction(()=>localSTT17===true);
               await q.locator('[data-mode09=free]').click();await q.waitForTimeout(1000);
-              await q.evaluate(()=>{window.recDest17=audio.createMediaStreamDestination();master.connect(recDest17);musicGain13.connect(recDest17);ambientGain13.connect(recDest17);voiceGain17=audio.createGain();voiceGain17.gain.value=1;voiceGain17.connect(audio.destination);voiceGain17.connect(recDest17);window.chunks17=[];window.recorder17=new MediaRecorder(recDest17.stream);recorder17.ondataavailable=e=>chunks17.push(e.data);recorder17.start();const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async(...args)=>{let stream=await original(...args);let mic=audio.createMediaStreamSource(stream);mic.connect(recDest17);window.qaMic17=mic;return stream}});
+              await q.evaluate(()=>{window.recDest17=audio.createMediaStreamDestination();window.recLimiter17=audio.createDynamicsCompressor();recLimiter17.threshold.value=-5;recLimiter17.knee.value=0;recLimiter17.ratio.value=20;recLimiter17.attack.value=.003;recLimiter17.release.value=.15;recLimiter17.connect(recDest17);master.connect(recLimiter17);musicGain13.connect(recLimiter17);ambientGain13.connect(recLimiter17);connectVoice17(new Audio());voiceGain17.connect(recLimiter17);window.chunks17=[];window.recorder17=new MediaRecorder(recDest17.stream);recorder17.ondataavailable=e=>chunks17.push(e.data);recorder17.start();const original=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);navigator.mediaDevices.getUserMedia=async(...args)=>{let stream=await original(...args);let mic=audio.createMediaStreamSource(stream);let g=audio.createGain();g.gain.value=.65;mic.connect(g);g.connect(recLimiter17);window.qaMic17=mic;return stream}});
               await q.screenshot({path:'qa-output/01-classroom.png'});
               await q.evaluate(()=>timetableMenu17());await q.locator('#day17').selectOption('2');await q.locator('#periods17 select').first().selectOption('Physik');await q.locator('#weekSave17').click();
               assert(await q.evaluate(()=>JSON.parse(localStorage.getItem('school06-'+classId)).week17[2][0]==='Physik'));
@@ -63,17 +76,19 @@ jobs:
               await q.locator('#lookWeek17').click();await q.waitForTimeout(3500);await q.screenshot({path:'qa-output/03-wall-timetable.png'});
               await q.evaluate(()=>{camera.x=teacherPos.x=0;camera.z=teacherPos.z=4.35;camera.yaw=0;camera.pitch=-.04;openChat(students[0]);voiceView12(true);$('loop13').checked=false});
               const t=Date.now();await q.locator('#talk12').click();
-              await q.waitForFunction(()=>selected.history.some(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale')),null,{timeout:65000});
-              let a=await q.evaluate(()=>selected.history.slice(-2));console.log('V017_REAL_MIC_DIALOG',Date.now()-t,JSON.stringify(a));assert(a[0].role==='user'&&/sieben|acht|viel|mal/i.test(a[0].content));
+              await q.waitForFunction(()=>selected.history.some(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale'))||$('chatStatus').textContent.includes('prüfen und absenden'),null,{timeout:65000});
+              if(await q.evaluate(()=>$('chatStatus').textContent.includes('prüfen und absenden'))){console.log('STT_REVIEW_FIRST',await q.locator('#say').inputValue());await q.locator('#send').click();await q.waitForFunction(()=>selected.history.some(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale')),null,{timeout:65000})}
+              let a=await q.evaluate(()=>selected.history.slice(-2));console.log('V017_REAL_MIC_DIALOG',Date.now()-t,JSON.stringify(a));assert(a[0].role==='user'&&/(sieben|7).*(acht|8)/i.test(a[0].content));
               await q.waitForFunction(()=>!speaking13,null,{timeout:25000});await q.screenshot({path:'qa-output/04-spoken-answer.png'});await q.waitForTimeout(3500);
               const second=Array.from(fs.readFileSync('/tmp/followup.wav'));
-              await q.evaluate(async bytes=>{let blob=new Blob([new Uint8Array(bytes)],{type:'audio/wav'}),url=URL.createObjectURL(blob),el=new Audio(url),src=audio.createMediaElementSource(el);src.connect(audio.destination);src.connect(recDest17);await el.play();await new Promise(r=>el.onended=r);URL.revokeObjectURL(url);await transcribe17(blob,selected)},second);
-              await q.waitForFunction(()=>selected.history.filter(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale')).length>=2,null,{timeout:65000});
+              await q.evaluate(async bytes=>{let blob=new Blob([new Uint8Array(bytes)],{type:'audio/wav'}),url=URL.createObjectURL(blob),el=new Audio(url),src=audio.createMediaElementSource(el);src.connect(audio.destination);src.connect(recLimiter17);await el.play();await new Promise(r=>el.onended=r);URL.revokeObjectURL(url);await transcribe17(blob,selected)},second);
+              await q.waitForFunction(()=>selected.history.filter(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale')).length>=2||$('chatStatus').textContent.includes('prüfen und absenden'),null,{timeout:65000});
+              if(await q.evaluate(()=>$('chatStatus').textContent.includes('prüfen und absenden'))){console.log('STT_REVIEW_SECOND',await q.locator('#say').inputValue());await q.locator('#send').click();await q.waitForFunction(()=>selected.history.filter(h=>h.role==='assistant'&&h.source&&!h.source.includes('Lokale')).length>=2,null,{timeout:65000})}
               let a2=await q.evaluate(()=>selected.history.slice(-2));console.log('V017_REAL_AUDIO_FOLLOWUP',JSON.stringify(a2));
               await q.waitForFunction(()=>!speaking13,null,{timeout:25000});await q.waitForTimeout(4000);
-              await q.evaluate(()=>{$('panel').hidden=true;lab.board='Mathematik\\n7 × 8 = 56\\nErkläre deinen Rechenweg.';students[0].pose='board';lookBoard()});await q.waitForTimeout(5000);await q.screenshot({path:'qa-output/05-board-depth.png'});
+              await q.evaluate(()=>{$('panel').hidden=true;lab.board='Mathematik\n7 × 8 = 56\nErkläre deinen Rechenweg.';students[0].pose='board';lookBoard()});await q.waitForTimeout(5000);await q.screenshot({path:'qa-output/05-board-depth.png'});
               await q.evaluate(()=>{soundTimes11.bell=-10000;gong13();lastSoft=''});await q.waitForTimeout(3000);
-              await q.evaluate(()=>{for(let [i,k] of ['paper','chair','step','write','chatter'].entries())setTimeout(()=>{soundTimes11[k]=-10000;playSound(k)},i*1400)});await q.waitForTimeout(9000);
+              await q.evaluate(()=>{for(let [i,k] of ['paper','chair','step','write','chatter'].entries())setTimeout(()=>{soundTimes11[k]=-10000;playSound(k)},i*1400)});await q.waitForTimeout(12000);
               const bytes=await q.evaluate(async()=>{await new Promise(r=>{recorder17.onstop=r;recorder17.stop()});return Array.from(new Uint8Array(await new Blob(chunks17,{type:'audio/webm'}).arrayBuffer()))});
               fs.writeFileSync('qa-output/game-audio.webm',Buffer.from(bytes));
               assert.deepEqual(errors,[]);await q.evaluate(()=>saveAll12(false));
