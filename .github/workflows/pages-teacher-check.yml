@@ -16,13 +16,13 @@ jobs:
           python - <<'PY'
           import hashlib,urllib.request,time
           url='https://repsivgame-ship-it.github.io/schoolsim-preview/lehrer-simulator/'
-          expected='ae516b86c48432752065ced6a0ee77882025771f'
+          expected='7577a961fe778e9ee9af0b9198f26a3c56e40ce6'
           for i in range(5):
               try:
                   with urllib.request.urlopen(url+'?check='+str(time.time()),timeout=15) as r:
                       b=r.read()
                       sha=hashlib.sha1(b'blob '+str(len(b)).encode()+b'\0'+b).hexdigest()
-                      print('PAGES',r.status,r.url,'bytes',len(b),'git_sha',sha,'v0.11',b'Lehrer-Simulator v0.11' in b,flush=True)
+                      print('PAGES',r.status,r.url,'bytes',len(b),'git_sha',sha,'v0.13',b'Lehrer-Simulator v0.13' in b,flush=True)
                       if sha==expected: break
               except Exception as e: print('PAGES ERROR',str(e),flush=True)
               if i<4:time.sleep(10)
