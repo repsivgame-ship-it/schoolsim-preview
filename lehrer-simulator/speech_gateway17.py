@@ -51,17 +51,22 @@ class Handler(BaseHTTPRequestHandler):
             if not 0<n<=6000000:return self.send_error(413)
             data=self.rfile.read(n)
             if self.path=='/api/stt':
-                if WHISPER is not None:
-                    with STT_LOCK:
-                        segs,_=WHISPER.transcribe(io.BytesIO(data),language='de',beam_size=4,condition_on_previous_text=False,vad_filter=True,word_timestamps=True)
-                        ss=list(segs)
-                    t=' '.join(s.text.strip() for s in ss).strip()
-                    confs=[w.probability for s in ss for w in (s.words or [])]
-                    confidence=sum(confs)/len(confs) if confs else 0
-                    print('WHISPER_AUDIO:',t,'CONF',round(confidence,3),flush=True)
-                    return self.js(200,{'text':t,'confidence':confidence,'engine':'Whisper'})
-                if MODEL is None:return self.js(503,{'error':'Local STT unavailable'})
                 raw=subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-i','pipe:0','-ar','16000','-ac','1','-f','s16le','pipe:1'],input=data,capture_output=True,timeout=18,check=True).stdout
+                if WHISPER is not None:
+                    try:
+                        import numpy as np, math
+                        pcm=np.frombuffer(raw,dtype='<i2').astype(np.float32)/32768.0
+                        with STT_LOCK:
+                            segs,_=WHISPER.transcribe(pcm,language='de',beam_size=3,condition_on_previous_text=False,vad_filter=False)
+                            ss=list(segs)
+                        t=' '.join(s.text.strip() for s in ss).strip()
+                        confidence=sum(math.exp(min(0,s.avg_logprob)) for s in ss)/len(ss) if ss else 0
+                        if t:
+                            print('WHISPER_AUDIO:',t,'CONF',round(confidence,3),flush=True)
+                            return self.js(200,{'text':t,'confidence':confidence,'engine':'Whisper'})
+                    except Exception as exc:
+                        print('Whisper decode failed; falling back:',repr(exc),flush=True)
+                if MODEL is None:return self.js(503,{'error':'Local STT unavailable; use browser speech or text input'})
                 rec=KaldiRecognizer(MODEL,16000);rec.SetWords(True);parts=[];confs=[]
                 for i in range(0,len(raw),8000):
                     if rec.AcceptWaveform(raw[i:i+8000]):
@@ -74,11 +79,13 @@ class Handler(BaseHTTPRequestHandler):
                 wanted='female' if voice in ('alba','anna','vera') else 'male'
                 neural=PIPER.get(wanted)
                 if neural:
-                    buf=io.BytesIO()
-                    with VOICE_LOCK:
-                        with wave.open(buf,'wb') as wav:neural.synthesize_wav(text,wav)
-                    result=buf.getvalue();print('PIPER_AUDIO:',wanted,len(result),flush=True)
-                    return self.out(200,result,'audio/wav')
+                    try:
+                        buf=io.BytesIO()
+                        with VOICE_LOCK:
+                            with wave.open(buf,'wb') as wav:neural.synthesize_wav(text,wav)
+                        result=buf.getvalue();print('PIPER_AUDIO:',wanted,len(result),flush=True)
+                        return self.out(200,result,'audio/wav')
+                    except Exception as exc:print('Piper failed; falling back:',repr(exc),flush=True)
                 if not ESPEAK:return self.js(503,{'error':'Local TTS unavailable'})
                 variant='de+f3' if voice in ('alba','anna','vera') else 'de+m3'
                 wav=subprocess.run([ESPEAK,'-v',variant,'-s','155','-a','80','--stdout','--stdin'],input=text.encode(),capture_output=True,timeout=15,check=True).stdout
@@ -92,7 +99,8 @@ class Handler(BaseHTTPRequestHandler):
                 with urllib.request.urlopen(p['catalog'],timeout=5) as r:body['model']=json.load(r)['data'][0]['id']
             with urllib.request.urlopen(urllib.request.Request(p['url'],json.dumps(body).encode(),headers),timeout=max(5,p['timeout']/1000-1)) as r:self.out(r.status,r.read(1000000))
         except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
-        except Exception as e:self.js(502,{'error':str(e)})
+        except Exception as e:
+            print('Gateway error:',repr(e),flush=True);self.js(502,{'error':str(e)})
 if __name__=='__main__':
     print('SchoolSim http://127.0.0.1:8765; local STT:',bool(WHISPER or MODEL),'local TTS:',bool(PIPER or ESPEAK),flush=True)
     ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
