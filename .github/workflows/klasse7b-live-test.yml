@@ -1,20 +1,18 @@
-name: Locate existing classroom recordings
+name: Retrieve original public classroom sound
 on:
   push:
     branches: [klasse7b-live-test]
 permissions:
   contents: read
 jobs:
-  locate:
+  retrieve:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
       - run: |
-          git ls-tree -r --name-only HEAD | grep -Ei 'audio|sound|ambien|classroom|\.mp3$|\.ogg$|\.wav$' | head -100 || true
-          git ls-remote --heads https://github.com/repsivgame-ship-it/schoolsimdigital.git | grep -Ei 'room|sound|audio|main' || true
-          git clone --depth 1 https://github.com/repsivgame-ship-it/schoolsimdigital.git /tmp/digital
-          cd /tmp/digital
-          git ls-tree -r --name-only HEAD | grep -Ei 'audio|sound|ambien|classroom|\.mp3$|\.ogg$|\.wav$' | head -100 || true
-          git grep -inE 'freesound|classroom.*mp3|chatter.*mp3|room.*ogg|soundbible' -- '*.js' '*.html' '*.md' | cut -c1-400 | head -80 || true
+          mkdir -p audio
+          curl -fL --retry 2 -A 'SchoolSim classroom audio project' 'https://upload.wikimedia.org/wikipedia/commons/1/10/Ambient_classroom_mono.ogg' -o audio/classroom.ogg
+          ffprobe -v error -show_entries format=duration,size audio/classroom.ogg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: classroom-original
+          path: audio/
