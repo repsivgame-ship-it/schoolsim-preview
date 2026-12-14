@@ -1208,4 +1208,27 @@ function addClassroomDetails29(m){
 }
 function idleMotion29(s,now){if(s.out||s.walking||s.raised||s.pending)return 'idle';let speaker=students.find(p=>p!==s&&!p.out&&p.talkUntil09>now);if(speaker&&s.focus>=40&&Math.abs(speaker.x-s.x)>.35)return speaker.x<s.x?'glanceLeft':'glanceRight';if(s.focus>78)return 'idle';let beat=Math.floor(now/2100+s.i*2);return beat%11===0?'glanceLeft':beat%13===0?'glanceRight':'idle'}
 
+// v0.30: a quiet, responsive school soundscape instead of a dead silent lesson.
+audioPrefs13.roomLevel30=Number.isFinite(Number(audioPrefs13.roomLevel30))?Math.max(0,Math.min(100,Number(audioPrefs13.roomLevel30))):70;
+$('settings').insertAdjacentHTML('beforeend','<label>Raumklang <input id="roomLevel30" type="range" min="0" max="100" aria-label="Raumklang-Lautstärke"></label>');
+$('roomLevel30').value=audioPrefs13.roomLevel30;
+$('roomLevel30').oninput=e=>{audioPrefs13.roomLevel30=Number(e.target.value);audioPrefsSave13()};
+const roomLevelBefore30=roomLevel25;
+roomLevel25=function(phase,locked,active,dialogue,paused){if(!active)return 0;let strength=audioPrefs13.roomLevel30/70;if(!strength)return 0;if(dialogue)return .012*strength;if(locked||paused)return .025*strength;return Math.max(.045,roomLevelBefore30(phase,false,true,false,false))*strength};
+// Keep transitions soft when the teacher begins or stops talking.
+mix13=function(){if(!audio||!ambientGain13||!musicGain13)return;let dialog=speaking13||recognition12||talking20||students.some(p=>p.pending)||whole.pending,active=started09&&!document.hidden&&soundOn,locked=area11==='classroom'&&phase!=='Pause'&&!!schoolData.quiet25,paused=!!(lab.session23?.paused&&current()?.id===lab.session23.id&&phase===workPhase23(current())),level=roomLevel25(phase,locked,active,dialog,paused),t=audio.currentTime;ambientGain13.gain.setTargetAtTime(volume*level,t,.24);musicGain13.gain.setTargetAtTime(level>0&&audioPrefs13.music&&!dialog?audioPrefs13.musicLevel/100*.15:0,t,.3);if(realRoomGain24)realRoomGain24.gain.setTargetAtTime(1,t,.075)};
+function roomCueKind30(phase,r){if(phase==='Pause')return r<.46?'step':r<.70?'bird':'paper';if(/^(Partnerarbeit|Gruppenarbeit|Projektauftrag|Freie Lernzeit)$/.test(phase))return r<.50?'pencil':r<.82?'paper':'step';return r<.70?'pencil':'paper'}
+function roomCue30(kind){if(!audio||!master||!soundOn)return;let t=audio.currentTime,strength=audioPrefs13.roomLevel30/70;if(strength<=0)return;
+  if(kind==='bird'){for(let j=0;j<2;j++){let o=audio.createOscillator(),g=audio.createGain(),at=t+j*.19;o.type='sine';o.frequency.setValueAtTime(1500+j*90,at);o.frequency.exponentialRampToValueAtTime(2150+j*90,at+.10);g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.006*strength,at+.018);g.gain.exponentialRampToValueAtTime(.0001,at+.17);o.connect(g);g.connect(master);o.start(at);o.stop(at+.18)}return}
+  let count=kind==='pencil'?3:1,duration=kind==='paper'?.28:kind==='step'?.12:.08;
+  for(let j=0;j<count;j++){let at=t+j*.095,b=audio.createBuffer(1,Math.ceil(audio.sampleRate*duration),audio.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++){let x=i/d.length;d[i]=(Math.random()*2-1)*Math.sin(Math.PI*x)*.55}let src=audio.createBufferSource(),f=audio.createBiquadFilter(),g=audio.createGain();src.buffer=b;f.type=kind==='step'?'lowpass':'bandpass';f.frequency.value=kind==='step'?550:kind==='paper'?1150:1650;f.Q.value=kind==='paper'?.48:.75;g.gain.value=(kind==='paper'?.037:kind==='step'?.035:.024)*strength;src.connect(f);f.connect(g);g.connect(master);src.start(at)}
+}
+let nextRoomCue30=0;
+setInterval(()=>{if(!started09||document.hidden||!soundOn||!audio||audioPrefs13.roomLevel30<=0)return;let now=performance.now();if(now<nextRoomCue30)return;nextRoomCue30=now+6500+Math.random()*8000;if(speaking13||recognition12||talking20||students.some(p=>p.pending)||whole.pending)return;roomCue30(roomCueKind30(phase,Math.random()))},1500);
+// One-click classroom moment: a raised hand is an action, not just a counter in the HUD.
+const handAction30=document.createElement('button');handAction30.id='handAction30';handAction30.type='button';handAction30.hidden=true;handAction30.style.cssText='position:absolute;left:14px;bottom:84px;z-index:6;max-width:min(310px,calc(100vw - 28px));padding:9px 12px;border:1px solid #d5d9c8;border-radius:4px;background:#283b33;color:#fff;font:inherit;box-shadow:0 2px 9px #0005';document.body.append(handAction30);
+function handCandidate30(){if(!started09||!lesson20.active||phase!=='Lehrgespräch'||talking20||!question13||question13.until<=performance.now()||!$('panel').hidden||!$('workWindow').hidden)return null;return students.find(p=>p.raised&&!p.out&&!p.absent24&&!p.pending)||null}
+handAction30.onclick=()=>{let p=handCandidate30();if(p){handAction30.hidden=true;selected=whole;send(p.name)}};
+setInterval(()=>{let p=handCandidate30();handAction30.hidden=!p;if(p){let count=students.filter(s=>s.raised&&!s.out).length;handAction30.textContent=locale28==='en'?p.name+' has a hand up · Call on'+(count>1?' (+'+(count-1)+')':''):p.name+' meldet sich · Drannehmen'+(count>1?' (+'+(count-1)+')':'')}},750);
+
 </script></body></html>
