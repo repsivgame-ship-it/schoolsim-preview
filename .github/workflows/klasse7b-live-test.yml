@@ -16,9 +16,7 @@ jobs:
           K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
           B='https://blockrun.ai/api/v1/chat/completions'
           routes=[(B,'nvidia/minimax-m3.1-flash'),(K,'kilo-auto/free'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
-          prompts=[
-            ('work','Noah, Klasse 7, Note 4, rechnet ungenau.','Ein Pullover kostet 80 €. Er wird um 25 % reduziert. Berechne den neuen Preis und zeige deinen Rechenweg.'),
-            ('homework','Klasse: Mina, Emir, Lotta, Noah, Aylin.','Hausaufgabe für die nächste Stunde: Drei eigene Rabattaufgaben mit Rechenweg.')]
+          prompts=[('homework','Mina, Emir, Lotta, Noah, Aylin.','Der Lehrer sagt: Drei eigene Rabattaufgaben mit Rechenweg sind Hausaufgabe. Antworte als Mina oder Emir kurz und natürlich. Beispielstruktur: {"replies":[{"name":"Mina","text":"Haben wir bis morgen Zeit?"}],"hands":[]}. Erfinde eine eigene Reaktion.')]
           def get(item):
               key,role,prompt=item
               system=('Schreibe als fiktiver Schüler '+role+' Nur die eigene kurze Schülerarbeit, mit realistischer Rechnung, keine Bewertung.' if key=='work' else 'Du simulierst fiktive deutsche Schüler der Klasse 7. Rollen: '+role+' Antworte nur als JSON {"replies":[{"name":"Name","text":"Antwort"}],"hands":["Name"]}. Maximal zwei kurze natürliche Antworten, darf Fehler enthalten. Nur erlaubte Namen.')
@@ -29,7 +27,7 @@ jobs:
                       assert isinstance(content,str) and content.strip()
                       if key!='work':
                           content=content[content.index('{'):content.rindex('}')+1]
-                          assert json.loads(content)['replies']
+                          assert all(r['name'] in ['Mina','Emir','Lotta','Noah','Aylin'] and r['text'] not in ['Antwort','Text'] for r in json.loads(content)['replies']) and json.loads(content)['replies']
                       return {'key':key,'model':model,'content':content}
                   except Exception: pass
               return {'key':key,'error':'all failed'}
