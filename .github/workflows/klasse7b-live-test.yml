@@ -11,7 +11,8 @@ jobs:
       - run: |
           mkdir -p audio
           curl -fL --retry 2 -A 'SchoolSim classroom audio project' 'https://upload.wikimedia.org/wikipedia/commons/1/10/Ambient_classroom_mono.ogg' -o audio/classroom.ogg
-          ffprobe -v error -show_entries format=duration,size audio/classroom.ogg
+          sha1sum audio/classroom.ogg
+          file audio/classroom.ogg
       - uses: actions/upload-artifact@v4
         with:
           name: classroom-original
