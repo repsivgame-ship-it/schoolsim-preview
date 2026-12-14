@@ -2,7 +2,7 @@ name: v0.28 real AI classroom gameplay video
 on:
   push:
     branches: [qa/gameplay-video-v028]
-    paths: ['.github/workflows/teacher-v028-gameplay.yml']
+    paths: ['.github/workflows/teacher-v028-gameplay.yml', 'lehrer-simulator/index.html']
   workflow_dispatch:
 permissions:
   contents: read
@@ -117,7 +117,7 @@ jobs:
             await say('Arbeitet jetzt in Dreiergruppen. Findet ein eigenes Beispiel für einen Rabatt und berechnet den neuen Preis.');await wait(4500);await phaseCheck('Dreiergruppen','audible');await pic('05-gruppenarbeit');checks.push(await p.evaluate(()=>({groups:groupsData15().groups.map(g=>g.members)})));
             await say('Wir sammeln die Ergebnisse. Bitte schaut nach vorne.');await wait(3500);await phaseCheck('Abschlussbesprechung','silent');name=await p.evaluate(()=>students.find(x=>!x.out).name);await say(name+', nenne bitte ein eigenes Beispiel für einen Rabatt und erkläre deinen Rechenweg.');await wait(4000);
             await say('Okay, das war heute erstaunlich chaotisch und trotzdem haben wir Prozentrechnung geschafft. Als Hausaufgabe: Findet einen echten Rabatt und prüft, ob er sich überhaupt lohnt.');await wait(3000);await say('Die Stunde ist zu Ende. Ihr habt Pause.');await wait(5000);await pic('06-stundenende');checks.push(await p.evaluate(()=>({phase,lessonActive:lesson20.active,clock:$('clock').textContent,subject})));write();assert.equal(await p.evaluate(()=>phase),'Pause');
-          }finally{if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.speaker!=='Lehrer'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
+          }finally{if(p)try{await p.screenshot({path:'qa-output/final-state.png'})}catch{}if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.speaker!=='Lehrer'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Export playable MP4 and proof
         if: always()
