@@ -1196,7 +1196,6 @@ function addClassroomDetails29(m){
     if(j%2===0){m.box(4.97,1.22,z,.23,.55,.31,['#455969','#876b5f','#566759'][j%3]);m.box(4.93,1.47,z,.26,.06,.18,'#8f8577')}}
   // Each student has a recognisable place, with different belongings, never a cloned desk prop.
   for(const s of students){let i=s.i,x=s.x,z=s.z,dir=s.seatYaw24===Math.PI?-1:1;
-    m.ell(x,.012,z+.27*dir,.38,.008,.37,'#a6a296',6,10);
     if(i%4!==1){let bx=x+(i%2?.38:-.38),bz=z-.39*dir;
       m.box(bx,.19,bz,.25,.35,.27,['#536373','#835d51','#687f73','#646177'][i%4]);
       m.box(bx,.39,bz,.19,.035,.16,'#3f4a4b');m.box(bx,.24,bz+.13,.15,.08,.02,'#a9a393')}
