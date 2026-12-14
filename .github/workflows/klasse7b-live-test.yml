@@ -1,36 +1,38 @@
-name: Klasse 7B longer classroom demo
+name: Klasse 7B v04 provider and CORS test
 on:
   push:
     branches: [klasse7b-live-test]
 permissions:
   contents: read
 jobs:
-  dialogue:
+  test:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 3
     steps:
-      - name: Generate genuine student turns
+      - name: Check anonymous model and browser CORS
         run: |
           python - <<'PY'
-          import urllib.request,json,concurrent.futures
-          K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
+          import urllib.request,urllib.error,json,concurrent.futures
           B='https://blockrun.ai/api/v1/chat/completions'
-          routes=[(B,'nvidia/minimax-m3.1-flash'),(K,'kilo-auto/free'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
-          prompts=[('homework','Mina, Emir, Lotta, Noah, Aylin.','Der Lehrer sagt: Drei eigene Rabattaufgaben mit Rechenweg sind Hausaufgabe. Antworte als Mina oder Emir kurz und natürlich. Beispielstruktur: {"replies":[{"name":"Mina","text":"Haben wir bis morgen Zeit?"}],"hands":[]}. Erfinde eine eigene Reaktion.')]
-          def get(item):
-              key,role,prompt=item
-              system=('Schreibe als fiktiver Schüler '+role+' Nur die eigene kurze Schülerarbeit, mit realistischer Rechnung, keine Bewertung.' if key=='work' else 'Du simulierst fiktive deutsche Schüler der Klasse 7. Rollen: '+role+' Antworte nur als JSON {"replies":[{"name":"Name","text":"Antwort"}],"hands":["Name"]}. Maximal zwei kurze natürliche Antworten, darf Fehler enthalten. Nur erlaubte Namen.')
-              for url,model in routes:
-                  try:
-                      req=urllib.request.Request(url,data=json.dumps({'model':model,'messages':[{'role':'system','content':system},{'role':'user','content':prompt}],'max_tokens':350,'temperature':0.65,'stream':False}).encode(),headers={'Content-Type':'application/json'})
-                      with urllib.request.urlopen(req,timeout=18) as f: content=json.load(f)['choices'][0]['message']['content']
-                      assert isinstance(content,str) and content.strip()
-                      if key!='work':
-                          content=content[content.index('{'):content.rindex('}')+1]
-                          assert all(r['name'] in ['Mina','Emir','Lotta','Noah','Aylin'] and r['text'] not in ['Antwort','Text'] for r in json.loads(content)['replies']) and json.loads(content)['replies']
-                      return {'key':key,'model':model,'content':content}
-                  except Exception: pass
-              return {'key':key,'error':'all failed'}
+          K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
+          routes=[(K,'kilo-auto/free'),(B,'nvidia/minimax-m3.1-flash'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
+          def probe(item):
+              url,model=item
+              result={'model':model}
+              data={'model':model,'messages':[{'role':'system','content':'Du simulierst die fiktive deutsche Schülerin Mina. Antworte nur als JSON mit replies und hands. Kurz, natürlich.'},{'role':'user','content':'Was bedeutet ein Rabatt von 25 Prozent auf 80 Euro?'}],'max_tokens':300,'temperature':0.75,'stream':False}
+              origin='https://example.com'
+              try:
+                  req=urllib.request.Request(url,method='OPTIONS',headers={'Origin':origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'})
+                  with urllib.request.urlopen(req,timeout=8) as f:result['cors_preflight']={'status':f.status,'origin':f.headers.get('Access-Control-Allow-Origin'),'methods':f.headers.get('Access-Control-Allow-Methods'),'headers':f.headers.get('Access-Control-Allow-Headers')}
+              except urllib.error.HTTPError as e:result['cors_preflight']={'status':e.code}
+              except Exception as e:result['cors_preflight']={'error':str(e)}
+              try:
+                  req=urllib.request.Request(url,data=json.dumps(data).encode(),headers={'Origin':origin,'Content-Type':'application/json'})
+                  with urllib.request.urlopen(req,timeout=15) as f:
+                      result['post_status']=f.status;result['post_cors']=f.headers.get('Access-Control-Allow-Origin');result['reply']=json.load(f)['choices'][0]['message']['content']
+              except urllib.error.HTTPError as e:result['post_status']=e.code
+              except Exception as e:result['post_error']=str(e)
+              return result
           with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
-              for result in ex.map(get,prompts):print('DEMO_RESULT '+json.dumps(result,ensure_ascii=False),flush=True)
+              for r in ex.map(probe,routes):print('V04_RESULT '+json.dumps(r,ensure_ascii=False),flush=True)
           PY
