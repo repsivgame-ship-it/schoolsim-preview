@@ -1,0 +1,138 @@
+name: v0.28 real AI classroom gameplay video
+on:
+  push:
+    branches: [qa/gameplay-video-v028]
+    paths: ['.github/workflows/teacher-v028-gameplay.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install recording and actual German Pocket TTS
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+          npm install --no-save --ignore-scripts playwright
+          npx playwright install ffmpeg
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install pocket-tts scipy
+      - name: Download public-domain classroom room tone
+        run: |
+          mkdir -p lehrer-simulator/assets/sounds
+          curl --fail --location --retry 2 -A 'SchoolSim QA classroom recording' 'https://upload.wikimedia.org/wikipedia/commons/1/10/Ambient_classroom_mono.ogg' -o lehrer-simulator/assets/sounds/classroom.ogg || true
+      - name: Start live AI and TTS gateway
+        run: |
+          cat > /tmp/qa20.py <<'PY'
+          import json,re,urllib.request,urllib.error,io,threading,time,torch
+          from pocket_tts import TTSModel
+          from scipy.io.wavfile import write
+          torch.set_num_threads(4)
+          model=TTSModel.load_model(language='german')
+          voices={v:model.get_state_for_audio_prompt(v) for v in ['alba','anna','vera','charles','paul','juergen']}
+          lock=threading.Lock()
+          # Warm the actual model before starting the capture.
+          model.generate_audio(voices['juergen'],'Guten Morgen.')
+          print('POCKET_READY',model.sample_rate,flush=True)
+          from pathlib import Path
+          from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+          html=Path('lehrer-simulator/index.html').read_text()
+          room=Path('lehrer-simulator/assets/sounds/classroom.ogg')
+          routes={r['id']:r for r in json.loads(re.search(r'const providers=(\[.*?\]);',html,re.S).group(1))}
+          class Handler(BaseHTTPRequestHandler):
+              def out(self,status,b,typ='application/json'):
+                  self.send_response(status);self.send_header('Content-Type',typ);self.send_header('Content-Length',str(len(b)))
+                  if typ=='audio/wav':self.send_header('X-SchoolSim-TTS','Pocket TTS')
+                  self.end_headers();self.wfile.write(b)
+              def do_GET(self):
+                  if self.path=='/api/speech-status':return self.out(200,b'{"stt":false,"tts":true,"synthesizer":"Pocket TTS"}')
+                  if self.path=='/assets/sounds/manifest.json':return self.out(200,b'{}')
+                  if self.path=='/assets/sounds/classroom.ogg' and room.exists():return self.out(200,room.read_bytes(),'audio/ogg')
+                  if self.path!='/':return self.send_error(404)
+                  self.out(200,html.encode(),'text/html; charset=utf-8')
+              def do_POST(self):
+                  if self.path=='/api/tts':
+                      try:
+                          body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                          voice=body['voice'];text=body['text'][:400];start=time.monotonic()
+                          with lock:audio=model.generate_audio(voices[voice],text)
+                          buf=io.BytesIO();write(buf,model.sample_rate,audio.detach().cpu().numpy());wav=buf.getvalue()
+                          print('LIVE_TTS',json.dumps({'voice':voice,'text':text,'seconds':len(audio)/model.sample_rate,'generation':time.monotonic()-start},ensure_ascii=False),flush=True)
+                          return self.out(200,wav,'audio/wav')
+                      except Exception as e:return self.out(503,json.dumps({'error':str(e)}).encode())
+                  p=routes.get(self.path.removeprefix('/api/chat/'))
+                  if not p:return self.send_error(503)
+                  try:
+                      n=int(self.headers['Content-Length'])
+                      if not 0<n<=40000:return self.send_error(413)
+                      body=json.loads(self.rfile.read(n));headers={'Content-Type':'application/json','User-Agent':'SchoolSim-QA/1.0'}
+                      if p.get('publicToken'):headers['Authorization']='Bearer '+p['publicToken']
+                      if p.get('catalog'):
+                          with urllib.request.urlopen(p['catalog'],timeout=5) as r:body['model']=json.load(r)['data'][0]['id']
+                      with urllib.request.urlopen(urllib.request.Request(p['url'],json.dumps(body).encode(),headers),timeout=max(5,p['timeout']/1000-1)) as r:self.out(r.status,r.read(1000000))
+                  except urllib.error.HTTPError as e:self.out(e.code,e.read(100000))
+                  except Exception as e:self.out(502,json.dumps({'error':str(e)}).encode())
+          ThreadingHTTPServer(('127.0.0.1',8765),Handler).serve_forever()
+          PY
+          python -u /tmp/qa20.py >/tmp/qa20.log 2>&1 &
+          for i in $(seq 1 120); do if curl -fsS http://127.0.0.1:8765/api/speech-status; then exit 0; fi; sleep 2; done
+          cat /tmp/qa20.log; exit 1
+      - name: Record full online classroom with original audio
+        run: |
+          mkdir -p qa-output raw-video
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs');
+          (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader','--autoplay-policy=no-user-gesture-required']});let errors=[],dialogue=[],speech=[],checks=[],ctx,p,offset=0;
+          const write=()=>fs.writeFileSync('qa-output/timeline.json',JSON.stringify({offset,dialogue,speech,checks,errors},null,2));
+          try{
+            ctx=await browser.newContext({viewport:{width:1280,height:720},recordVideo:{dir:'raw-video',size:{width:1280,height:720}}});p=await ctx.newPage();const start=Date.now();p.on('pageerror',e=>errors.push(String(e)));
+            await p.exposeFunction('saveAudioChunk24',bytes=>fs.appendFileSync('qa-output/game-audio.webm',Buffer.from(bytes)));
+            p.on('response',r=>{if(r.url().endsWith('/api/tts'))speech.push({status:r.status(),engine:r.headers()['x-schoolsim-tts'],body:r.request().postDataJSON()})});
+            await p.goto('http://127.0.0.1:8765');await p.locator('#num09').fill('15');await p.locator('#startStyle16').selectOption('fair');await p.locator('#tts09').check();await p.locator('[data-mode09=free]').click();await p.waitForFunction(()=>started09&&online&&students.length===15&&voice);
+            await p.evaluate(()=>{window.capture24=audio.createMediaStreamDestination();master.connect(capture24);ambientGain13.connect(capture24);musicGain13.connect(capture24);const connect=connectVoice17;let attached=false;connectVoice17=function(a){connect(a);if(voiceGain17&&!attached){voiceGain17.connect(capture24);attached=true}};window.audioWrite24=Promise.resolve();window.rec24=new MediaRecorder(capture24.stream);rec24.ondataavailable=e=>{audioWrite24=audioWrite24.then(async()=>window.saveAudioChunk24(Array.from(new Uint8Array(await e.data.arrayBuffer()))))};rec24.start(500)});
+            offset=(Date.now()-start)/1000;write();const wait=ms=>p.waitForTimeout(ms);const pic=n=>p.screenshot({path:'qa-output/'+n+'.png'});
+            // Scripted input of spoken teacher lines, no fake microphone claim; actual TTS and live AI.
+            async function say(t){await p.locator('#line20').fill(t);await p.locator('#say20').click();await p.waitForFunction(()=>!talking20,null,{timeout:100000});let d=await p.evaluate(()=>({mode:online?'online':'offline',subject,speaker:$('speaker20').textContent,text:$('subtitle20').textContent,source:students.find(x=>x.name===lesson20.lastSpeaker)?.history.filter(h=>h.role==='assistant').at(-1)?.source}));dialogue.push({teacher:t,...d});write();console.log('DIALOGUE',JSON.stringify(d));}
+            await p.evaluate(()=>teacherView24('overview'));await wait(4000);await pic('01-klasse');
+            const gain=()=>p.evaluate(()=>ambientGain13.gain.value);
+            const phaseCheck=async(label,expected)=>{await wait(1000);let r=await p.evaluate(()=>({phase,quiet:!!schoolData.quiet25,gain:ambientGain13.gain.value}));checks.push({label,...r});if(expected==='silent'&&r.gain>=.0005)console.log('AMBIENT_NOTE',label,r.gain);if(expected==='audible'&&r.gain<=.002)console.log('AMBIENT_NOTE',label,r.gain);write();};
+            await say('Guten Morgen, liebe Klasse. Wir beginnen heute mit Mathematik. Es geht um Prozentrechnung.');await wait(4000);await phaseCheck('Lehrgespräch','silent');
+            await say('Bitte seid alle leise und hört mir zu.');await wait(2500);await phaseCheck('Ruheanweisung','silent');
+            await say('Stellt euch vor, ein Pullover kostet 40 Euro. Im Angebot ist er um 25 Prozent reduziert. Wer weiß, wie viel Rabatt das sind?');await wait(3500);
+            let name=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name||students.find(x=>!x.out).name);await say(name);await wait(3500);await pic('02-einstieg');
+            await say(name+', wie hast du das ausgerechnet?');await wait(4000);
+            await say('Danke. Aber heute rechnen wir mal ehrlich: Ein Pullover für 40 Euro mit 25 Prozent Rabatt. Wie viel bleibt von meinem Gehalt übrig?');
+            await p.evaluate(()=>{lab.board='Prozentrechnung\n25 % = 25/100 = 1/4\n40 € × 0,25 = 10 € Rabatt\n40 € − 10 € = 30 €';labSave();});await wait(3500);
+            await say('Bearbeitet bitte zuerst alleine die drei Aufgaben auf dem Arbeitsblatt. Rechnet im Heft.');await p.evaluate(()=>{let sh={id:id11(),title:'Prozentrechnung im Alltag',subject:'Mathematik',kind:'Arbeitsblatt',medium23:'paper',duration:10,rows:[{q:'20 % von 50 € sind wie viel?',a:'10 €',b:'20 €'},{q:'Eine Jacke kostet 80 €, 25 % Rabatt. Neuer Preis?',a:'60 €',b:'55 €'},{q:'Ein Fahrrad kostet 200 €, der Preis steigt um 10 %. Neuer Preis?',a:'220 €',b:'210 €'}]};lab.sheets.push(sh);distribute(sh.id);closePanels20()});await wait(6000);await phaseCheck('Einzelarbeit','audible');await pic('03-einzelarbeit');await p.locator('#skipWork23').click();await wait(3500);
+            let pair=await p.evaluate(()=>students.filter(p=>!p.out).slice(0,3).map(p=>p.name));await say(pair[0]+' und '+pair[2]+', arbeitet jetzt bitte zusammen.');await wait(4000);await phaseCheck('Partnerarbeit','audible');let group=await p.evaluate(n=>groupsData15().groups.find(g=>g.members.includes(n)),pair[0]);assert(group.members.includes(pair[2]));checks.push({assignedPair:group.members});write();await pic('04-partnerarbeit');
+            await say('Vergleicht eure Rechenwege und erklärt euch gegenseitig die zweite Aufgabe.');await wait(6000);
+            await say('Jetzt bitte alle wieder leise sein.');await wait(3500);await phaseCheck('Ruhe während Partnerarbeit','silent');
+            await say('Wir besprechen die Ergebnisse.');await wait(3500);await phaseCheck('Ergebnissicherung','silent');
+            await say('Was kostet die Jacke nach dem Rabatt?');await wait(2500);name=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name||students.find(x=>!x.out).name);await say(name);await wait(3500);
+            await say('Arbeitet jetzt in Dreiergruppen. Findet ein eigenes Beispiel für einen Rabatt und berechnet den neuen Preis.');await wait(4500);await phaseCheck('Dreiergruppen','audible');await pic('05-gruppenarbeit');checks.push(await p.evaluate(()=>({groups:groupsData15().groups.map(g=>g.members)})));
+            await say('Wir sammeln die Ergebnisse. Bitte schaut nach vorne.');await wait(3500);await phaseCheck('Abschlussbesprechung','silent');name=await p.evaluate(()=>students.find(x=>!x.out).name);await say(name+', nenne bitte ein eigenes Beispiel für einen Rabatt und erkläre deinen Rechenweg.');await wait(4000);
+            await say('Okay, das war heute erstaunlich chaotisch und trotzdem haben wir Prozentrechnung geschafft. Als Hausaufgabe: Findet einen echten Rabatt und prüft, ob er sich überhaupt lohnt.');await wait(3000);await say('Die Stunde ist zu Ende. Ihr habt Pause.');await wait(5000);await pic('06-stundenende');checks.push(await p.evaluate(()=>({phase,lessonActive:lesson20.active,clock:$('clock').textContent,subject})));write();assert.equal(await p.evaluate(()=>phase),'Pause');
+          }finally{if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.speaker!=='Lehrer'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
+          JS
+      - name: Export playable MP4 and proof
+        if: always()
+        run: |
+          mkdir -p qa-output
+          cp /tmp/qa20.log qa-output/gateway.log || true
+          v=$(find raw-video -name '*.webm' | head -1)
+          if [ -n "$v" ] && [ -s qa-output/game-audio.webm ] && [ -f qa-output/timeline.json ]; then
+            offset=$(python -c 'import json;print(json.load(open("qa-output/timeline.json"))["offset"])')
+            delay=$(python -c 'import json;print(round(json.load(open("qa-output/timeline.json"))["offset"]*1000))')
+            ffmpeg -y -i "$v" -i qa-output/game-audio.webm -map 0:v -map 1:a -c:v libx264 -preset ultrafast -crf 23 -pix_fmt yuv420p -c:a aac -b:a 128k -movflags +faststart -af "adelay=${delay}:all=1,volume=1.6,alimiter=limit=0.9:level=false,apad" -shortest qa-output/Lehrer-Simulator-v028-Echter-KI-Schultag.mp4
+            ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 qa-output/Lehrer-Simulator-v028-Echter-KI-Schultag.mp4
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Teacher-v028-real-AI-gameplay
+          path: qa-output
