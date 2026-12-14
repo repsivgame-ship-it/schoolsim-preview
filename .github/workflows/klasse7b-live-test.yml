@@ -1,27 +1,20 @@
-name: Klasse 7B v04 live server proxy
+name: Locate existing classroom recordings
 on:
   push:
     branches: [klasse7b-live-test]
 permissions:
   contents: read
 jobs:
-  test:
+  locate:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
     steps:
-      - name: Exercise same-origin server adapter with real free models
-        run: |
-          node - <<'JS'
-          const B='https://blockrun.ai/api/v1/chat/completions',K='https://ai-gateway.kilo.ai/api/v1/chat/completions';
-          const routes=[[K,'kilo-auto/free'],[B,'nvidia/minimax-m3.1-flash'],[B,'nvidia/nemotron-3.5-lightning'],[B,'stepfun/step-5-preview'],[K,'nvidia/nemotron-3.5-lightning:free'],[B,'nvidia/nemotron-3-super-120b']];
-          const messages=[{role:'system',content:'Du simulierst fiktive Schüler einer deutschen Klasse 7. Antworte nur als Schüler, nie als Lehrer. Die Schüler dürfen sich irren, widersprechen oder Fragen stellen. Keine übertriebenen Erklärungen, natürliche kurze deutsche Umgangssprache, altersgerecht. Thema: Mathematik, Prozentrechnung. Unterrichtsphase: Einstieg. Rollen: Mina: ruhig, sehr gut in Mathe. Antworte ausschließlich als JSON: {"replies":[{"name":"Mina","text":"Antwort"}],"hands":[]}. Bei Einzelgespräch nur Mina. Keine realen persönlichen Daten.'},{role:'user',content:'Du: Mina, wie viel sind 25 Prozent von 80 Euro? Erkläre kurz.'}];
-          async function probe([url,model]){
-            try {
-              const upstream=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model,messages,max_tokens:600,temperature:.75,stream:false}),signal:AbortSignal.timeout(7500)});
-              const data=await upstream.json();const t=data.choices?.[0]?.message?.content;
-              let valid=false;try { const o=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));valid=o.replies.some(r=>r.name==='Mina'&&typeof r.text==='string'&&r.text.trim()&&r.text!=='Antwort'); }catch{}
-              return {model,status:upstream.status,valid,reply:t||null};
-            }catch(e){return {model,error:String(e.message)}}
-          }
-          (async()=>{for(let i=0;i<routes.length;i+=2){for(const r of await Promise.all(routes.slice(i,i+2).map(probe)))console.log('PROXY_RESULT '+JSON.stringify(r));}})()
-          JS
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - run: |
+          git ls-tree -r --name-only HEAD | grep -Ei 'audio|sound|ambien|classroom|\.mp3$|\.ogg$|\.wav$' | head -100 || true
+          git ls-remote --heads https://github.com/repsivgame-ship-it/schoolsimdigital.git | grep -Ei 'room|sound|audio|main' || true
+          git clone --depth 1 https://github.com/repsivgame-ship-it/schoolsimdigital.git /tmp/digital
+          cd /tmp/digital
+          git ls-tree -r --name-only HEAD | grep -Ei 'audio|sound|ambien|classroom|\.mp3$|\.ogg$|\.wav$' | head -100 || true
+          git grep -inE 'freesound|classroom.*mp3|chatter.*mp3|room.*ogg|soundbible' -- '*.js' '*.html' '*.md' | cut -c1-400 | head -80 || true
