@@ -21,7 +21,7 @@ jobs:
           npm install --no-save --ignore-scripts playwright
           npx playwright install ffmpeg
           pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-          pip install pocket-tts scipy
+          pip install pocket-tts scipy "transformers>=4.45,<5"
       - name: Download public-domain classroom room tone
         run: |
           mkdir -p lehrer-simulator/assets/sounds
@@ -31,6 +31,7 @@ jobs:
           cat > /tmp/qa20.py <<'PY'
           import json,re,urllib.request,urllib.error,io,threading,time,torch
           from pocket_tts import TTSModel
+          from transformers import AutoTokenizer,AutoModelForCausalLM
           from scipy.io.wavfile import write
           torch.set_num_threads(4)
           model=TTSModel.load_model(language='german')
@@ -39,6 +40,11 @@ jobs:
           # Warm the actual model before starting the capture.
           model.generate_audio(voices['juergen'],'Guten Morgen.')
           print('POCKET_READY',model.sample_rate,flush=True)
+          llm_name='Qwen/Qwen2.5-0.5B-Instruct'
+          tokenizer=AutoTokenizer.from_pretrained(llm_name)
+          llm=AutoModelForCausalLM.from_pretrained(llm_name,torch_dtype=torch.float32).eval()
+          llm_lock=threading.Lock()
+          print('LOCAL_LLM_READY',llm_name,flush=True)
           from pathlib import Path
           from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
           html=Path('lehrer-simulator/index.html').read_text()
@@ -65,6 +71,19 @@ jobs:
                           print('LIVE_TTS',json.dumps({'voice':voice,'text':text,'seconds':len(audio)/model.sample_rate,'generation':time.monotonic()-start},ensure_ascii=False),flush=True)
                           return self.out(200,wav,'audio/wav')
                       except Exception as e:return self.out(503,json.dumps({'error':str(e)}).encode())
+                  if self.path=='/api/chat/localqa':
+                      try:
+                          body=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                          messages=body.get('messages',[])
+                          with llm_lock,torch.no_grad():
+                              tokens=tokenizer.apply_chat_template(messages,tokenize=True,add_generation_prompt=True,return_tensors='pt')[:,-1600:]
+                              output=llm.generate(tokens,max_new_tokens=95,do_sample=True,temperature=.72,top_p=.9,pad_token_id=tokenizer.eos_token_id)
+                              answer=tokenizer.decode(output[0,tokens.shape[-1]:],skip_special_tokens=True).strip()
+                          print('LOCAL_LLM',json.dumps({'answer':answer,'user':messages[-1]['content'][-120:] if messages else ''},ensure_ascii=False),flush=True)
+                          return self.out(200,json.dumps({'model':llm_name,'choices':[{'message':{'content':answer}}]},ensure_ascii=False).encode())
+                      except Exception as e:
+                          print('LOCAL_LLM_ERROR',repr(e),flush=True)
+                          return self.out(503,json.dumps({'error':str(e)}).encode())
                   p=routes.get(self.path.removeprefix('/api/chat/'))
                   if not p:return self.send_error(503)
                   try:
@@ -94,6 +113,7 @@ jobs:
             await p.exposeFunction('saveAudioChunk24',bytes=>fs.appendFileSync('qa-output/game-audio.webm',Buffer.from(bytes)));
             p.on('response',r=>{if(r.url().endsWith('/api/tts'))speech.push({status:r.status(),engine:r.headers()['x-schoolsim-tts'],body:r.request().postDataJSON()})});
             await p.goto('http://127.0.0.1:8765');await p.locator('#num09').fill('15');await p.locator('#startStyle16').selectOption('fair');await p.locator('#tts09').check();await p.locator('[data-mode09=free]').click();await p.waitForFunction(()=>started09&&online&&students.length===15&&voice);
+            await p.evaluate(()=>{providers.unshift({id:'localqa',name:'Qwen 0.5B',group:'Lokale KI',model:'Qwen/Qwen2.5-0.5B-Instruct',url:'http://127.0.0.1:8765/api/chat/localqa',timeout:22000});preferred=providers[0]});
             await p.evaluate(()=>{window.capture24=audio.createMediaStreamDestination();master.connect(capture24);ambientGain13.connect(capture24);musicGain13.connect(capture24);const connect=connectVoice17;let attached=false;connectVoice17=function(a){connect(a);if(voiceGain17&&!attached){voiceGain17.connect(capture24);attached=true}};window.audioWrite24=Promise.resolve();window.rec24=new MediaRecorder(capture24.stream);rec24.ondataavailable=e=>{audioWrite24=audioWrite24.then(async()=>window.saveAudioChunk24(Array.from(new Uint8Array(await e.data.arrayBuffer()))))};rec24.start(500)});
             offset=(Date.now()-start)/1000;write();const wait=ms=>p.waitForTimeout(ms);const pic=n=>p.screenshot({path:'qa-output/'+n+'.png'});
             // Scripted input of spoken teacher lines, no fake microphone claim; actual TTS and live AI.
@@ -105,7 +125,7 @@ jobs:
             await say('Bitte seid alle leise und hört mir zu.');await wait(2500);await phaseCheck('Ruheanweisung','silent');
             await say('Stellt euch vor, ein Pullover kostet 40 Euro. Im Angebot ist er um 25 Prozent reduziert. Wer weiß, wie viel Rabatt das sind?');await wait(3500);
             let name=await p.evaluate(()=>students.find(x=>x.raised&&!x.out)?.name||students.find(x=>!x.out).name);await say(name);await wait(3500);await pic('02-einstieg');
-            await say(name+', wie hast du das ausgerechnet?');await wait(4000);
+            await p.evaluate(n=>teacherView24('help',students.find(s=>s.name===n)),name);await say(name+', wie hast du das ausgerechnet?');await wait(4000);await p.evaluate(()=>teacherView24('overview'));
             await say('Danke. Aber heute rechnen wir mal ehrlich: Ein Pullover für 40 Euro mit 25 Prozent Rabatt. Wie viel bleibt von meinem Gehalt übrig?');
             await p.evaluate(()=>{lab.board='Prozentrechnung\n25 % = 25/100 = 1/4\n40 € × 0,25 = 10 € Rabatt\n40 € − 10 € = 30 €';labSave();});await wait(3500);
             await say('Bearbeitet bitte zuerst alleine die drei Aufgaben auf dem Arbeitsblatt. Rechnet im Heft.');await p.evaluate(()=>{let sh={id:id11(),title:'Prozentrechnung im Alltag',subject:'Mathematik',kind:'Arbeitsblatt',medium23:'paper',duration:10,rows:[{q:'20 % von 50 € sind wie viel?',a:'10 €',b:'20 €'},{q:'Eine Jacke kostet 80 €, 25 % Rabatt. Neuer Preis?',a:'60 €',b:'55 €'},{q:'Ein Fahrrad kostet 200 €, der Preis steigt um 10 %. Neuer Preis?',a:'220 €',b:'210 €'}]};lab.sheets.push(sh);distribute(sh.id);closePanels20()});await wait(6000);await phaseCheck('Einzelarbeit','audible');await pic('03-einzelarbeit');await p.locator('#skipWork23').click();await wait(3500);
@@ -117,7 +137,7 @@ jobs:
             await say('Arbeitet jetzt in Dreiergruppen. Findet ein eigenes Beispiel für einen Rabatt und berechnet den neuen Preis.');await wait(4500);await phaseCheck('Dreiergruppen','audible');await pic('05-gruppenarbeit');checks.push(await p.evaluate(()=>({groups:groupsData15().groups.map(g=>g.members)})));
             await say('Wir sammeln die Ergebnisse. Bitte schaut nach vorne.');await wait(3500);await phaseCheck('Abschlussbesprechung','silent');name=await p.evaluate(()=>students.find(x=>!x.out).name);await say(name+', nenne bitte ein eigenes Beispiel für einen Rabatt und erkläre deinen Rechenweg.');await wait(4000);
             await say('Okay, das war heute erstaunlich chaotisch und trotzdem haben wir Prozentrechnung geschafft. Als Hausaufgabe: Findet einen echten Rabatt und prüft, ob er sich überhaupt lohnt.');await wait(3000);await say('Die Stunde ist zu Ende. Ihr habt Pause.');await wait(5000);await pic('06-stundenende');checks.push(await p.evaluate(()=>({phase,lessonActive:lesson20.active,clock:$('clock').textContent,subject})));write();assert.equal(await p.evaluate(()=>phase),'Pause');
-          }finally{if(p)try{await p.screenshot({path:'qa-output/final-state.png'})}catch{}if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.some(d=>d.mode==='online'&&d.speaker!=='Lehrer'&&d.source&&!d.source.includes('Lokale')));assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
+          }finally{if(p)try{await p.screenshot({path:'qa-output/final-state.png'})}catch{}if(p)try{await p.evaluate(async()=>{if(window.rec24?.state==='recording')await new Promise(r=>{rec24.onstop=r;rec24.stop()});await window.audioWrite24})}catch{}if(ctx)await ctx.close();await browser.close();write();fs.writeFileSync('qa-output/result.json',JSON.stringify({dialogue,speech,checks,errors},null,2))}assert.deepEqual(errors,[]);assert(dialogue.filter(d=>d.mode==='online'&&d.source?.includes('Qwen/Qwen2.5-0.5B-Instruct')).length>=3,'At least three genuine local model answers required');assert(dialogue.every(d=>d.mode==='online'));assert(speech.length>=5);})().catch(e=>{console.error(e);process.exit(1)});
           JS
       - name: Export playable MP4 and proof
         if: always()
@@ -134,5 +154,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Teacher-v028-real-AI-gameplay
+          name: Teacher-v028-real-local-AI-gameplay
           path: qa-output
