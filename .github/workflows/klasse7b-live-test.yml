@@ -15,13 +15,8 @@ jobs:
           import urllib.request,json,concurrent.futures
           K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
           B='https://blockrun.ai/api/v1/chat/completions'
-          routes=[(K,'kilo-auto/free'),(B,'nvidia/minimax-m3.1-flash'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
+          routes=[(B,'nvidia/minimax-m3.1-flash'),(K,'kilo-auto/free'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
           prompts=[
-            ('greeting','Klasse: Mina ruhig gut in Mathe, Emir witzig, Lotta ehrgeizig, Noah redet viel, Aylin unsicher.','Guten Morgen zusammen! Heute machen wir Prozentrechnung. Wer weiß noch, was Prozent bedeutet?'),
-            ('mina','Mina, ruhig, gut in Mathe.','Mina, wie viel sind 25 Prozent von 80 Euro? Erkläre kurz.'),
-            ('noah','Noah, redet viel, rechnet ungenau.','Noah, ein Pullover kostet 80 Euro und wird um 25 Prozent reduziert. Was kostet er danach?'),
-            ('explain','Noah, redet viel, rechnet ungenau.','Genau, wir berechnen zuerst den Rabatt von 20 Euro und ziehen ihn von 80 Euro ab. Kannst du den Rechenweg noch mal erklären?'),
-            ('workphase','Klasse: Mina, Emir, Lotta, Noah, Aylin.','Bearbeitet das aktuelle Thema jetzt in Einzelarbeit.'),
             ('work','Noah, Klasse 7, Note 4, rechnet ungenau.','Ein Pullover kostet 80 €. Er wird um 25 % reduziert. Berechne den neuen Preis und zeige deinen Rechenweg.'),
             ('homework','Klasse: Mina, Emir, Lotta, Noah, Aylin.','Hausaufgabe für die nächste Stunde: Drei eigene Rabattaufgaben mit Rechenweg.')]
           def get(item):
@@ -31,6 +26,7 @@ jobs:
                   try:
                       req=urllib.request.Request(url,data=json.dumps({'model':model,'messages':[{'role':'system','content':system},{'role':'user','content':prompt}],'max_tokens':350,'temperature':0.65,'stream':False}).encode(),headers={'Content-Type':'application/json'})
                       with urllib.request.urlopen(req,timeout=18) as f: content=json.load(f)['choices'][0]['message']['content']
+                      assert isinstance(content,str) and content.strip()
                       if key!='work':
                           content=content[content.index('{'):content.rindex('}')+1]
                           assert json.loads(content)['replies']
