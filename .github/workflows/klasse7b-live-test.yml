@@ -1,39 +1,42 @@
-name: Klasse 7B real API smoke test
+name: Klasse 7B longer classroom demo
 on:
   push:
     branches: [klasse7b-live-test]
 permissions:
   contents: read
 jobs:
-  test:
+  dialogue:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 5
     steps:
-      - name: Probe actual game providers
-        shell: bash
+      - name: Generate genuine student turns
         run: |
           python - <<'PY'
-          import urllib.request, urllib.error, json, concurrent.futures
-          B='https://blockrun.ai/api/v1/chat/completions'
+          import urllib.request,json,concurrent.futures
           K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
-          O='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions'
-          H='https://oai.stablehorde.net/v1/chat/completions'
-          routes=[('BlockRun','nvidia/nemotron-3.5-bolt',B),('Kilo','kilo-auto/free',K),('OVHcloud','gpt-oss-120b',O),('BlockRun','nvidia/minimax-m3.1-flash',B),('Kilo','google/gemma-4-26b-a4b-it:free',K),('OVHcloud','gpt-oss-20b',O),('BlockRun','nvidia/nemotron-3.5-lightning',B),('BlockRun','stepfun/step-5-preview',B),('Kilo','nvidia/nemotron-3.5-lightning:free',K),('BlockRun','thinkingmachines/inkling-2-small',B),('BlockRun','nvidia/nemotron-3-super-120b',B),('AI Horde','auto',H)]
-          def probe(r):
-              provider,model,url=r
-              data={'model':model,'messages':[{'role':'system','content':'Du spielst die fiktive Schülerin Mina der Klasse 7B. Antworte nur als JSON: {"replies":[{"name":"Mina","text":"Antwort"}],"hands":[]}. Kurze natürliche Antwort auf Deutsch.'},{'role':'user','content':'Mina, wie viel sind 25 Prozent von 80 Euro? Erkläre kurz.'}],'max_tokens':600,'temperature':0.75,'stream':False}
-              headers={'Content-Type':'application/json'}
-              if provider=='OVHcloud':data['reasoning_effort']='low'
-              if provider=='AI Horde':headers['Authorization']='Bearer 0000000000'
-              try:
-                  req=urllib.request.Request(url,data=json.dumps(data).encode(),headers=headers)
-                  with urllib.request.urlopen(req,timeout=25) as f:
-                      answer=json.load(f)
-                      msg=answer['choices'][0]['message']['content']
-                      return {'provider':provider,'model':model,'ok':bool(msg),'reply':msg}
-              except urllib.error.HTTPError as e:return {'provider':provider,'model':model,'status':e.code,'error':e.read(400).decode(errors='replace')}
-              except Exception as e:return {'provider':provider,'model':model,'error':str(e)}
-          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
-              for result in ex.map(probe,routes):
-                  print('LIVE_RESULT '+json.dumps(result,ensure_ascii=False),flush=True)
+          B='https://blockrun.ai/api/v1/chat/completions'
+          routes=[(K,'kilo-auto/free'),(B,'nvidia/minimax-m3.1-flash'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
+          prompts=[
+            ('greeting','Klasse: Mina ruhig gut in Mathe, Emir witzig, Lotta ehrgeizig, Noah redet viel, Aylin unsicher.','Guten Morgen zusammen! Heute machen wir Prozentrechnung. Wer weiß noch, was Prozent bedeutet?'),
+            ('mina','Mina, ruhig, gut in Mathe.','Mina, wie viel sind 25 Prozent von 80 Euro? Erkläre kurz.'),
+            ('noah','Noah, redet viel, rechnet ungenau.','Noah, ein Pullover kostet 80 Euro und wird um 25 Prozent reduziert. Was kostet er danach?'),
+            ('explain','Noah, redet viel, rechnet ungenau.','Genau, wir berechnen zuerst den Rabatt von 20 Euro und ziehen ihn von 80 Euro ab. Kannst du den Rechenweg noch mal erklären?'),
+            ('workphase','Klasse: Mina, Emir, Lotta, Noah, Aylin.','Bearbeitet das aktuelle Thema jetzt in Einzelarbeit.'),
+            ('work','Noah, Klasse 7, Note 4, rechnet ungenau.','Ein Pullover kostet 80 €. Er wird um 25 % reduziert. Berechne den neuen Preis und zeige deinen Rechenweg.'),
+            ('homework','Klasse: Mina, Emir, Lotta, Noah, Aylin.','Hausaufgabe für die nächste Stunde: Drei eigene Rabattaufgaben mit Rechenweg.')]
+          def get(item):
+              key,role,prompt=item
+              system=('Schreibe als fiktiver Schüler '+role+' Nur die eigene kurze Schülerarbeit, mit realistischer Rechnung, keine Bewertung.' if key=='work' else 'Du simulierst fiktive deutsche Schüler der Klasse 7. Rollen: '+role+' Antworte nur als JSON {"replies":[{"name":"Name","text":"Antwort"}],"hands":["Name"]}. Maximal zwei kurze natürliche Antworten, darf Fehler enthalten. Nur erlaubte Namen.')
+              for url,model in routes:
+                  try:
+                      req=urllib.request.Request(url,data=json.dumps({'model':model,'messages':[{'role':'system','content':system},{'role':'user','content':prompt}],'max_tokens':350,'temperature':0.65,'stream':False}).encode(),headers={'Content-Type':'application/json'})
+                      with urllib.request.urlopen(req,timeout=18) as f: content=json.load(f)['choices'][0]['message']['content']
+                      if key!='work':
+                          content=content[content.index('{'):content.rindex('}')+1]
+                          assert json.loads(content)['replies']
+                      return {'key':key,'model':model,'content':content}
+                  except Exception: pass
+              return {'key':key,'error':'all failed'}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+              for result in ex.map(get,prompts):print('DEMO_RESULT '+json.dumps(result,ensure_ascii=False),flush=True)
           PY
