@@ -1,0 +1,39 @@
+name: Klasse 7B real API smoke test
+on:
+  push:
+    branches: [klasse7b-live-test]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Probe actual game providers
+        shell: bash
+        run: |
+          python - <<'PY'
+          import urllib.request, urllib.error, json, concurrent.futures
+          B='https://blockrun.ai/api/v1/chat/completions'
+          K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
+          O='https://oai.endpoints.kepler.ai.cloud.ovh.net/v1/chat/completions'
+          H='https://oai.stablehorde.net/v1/chat/completions'
+          routes=[('BlockRun','nvidia/nemotron-3.5-bolt',B),('Kilo','kilo-auto/free',K),('OVHcloud','gpt-oss-120b',O),('BlockRun','nvidia/minimax-m3.1-flash',B),('Kilo','google/gemma-4-26b-a4b-it:free',K),('OVHcloud','gpt-oss-20b',O),('BlockRun','nvidia/nemotron-3.5-lightning',B),('BlockRun','stepfun/step-5-preview',B),('Kilo','nvidia/nemotron-3.5-lightning:free',K),('BlockRun','thinkingmachines/inkling-2-small',B),('BlockRun','nvidia/nemotron-3-super-120b',B),('AI Horde','auto',H)]
+          def probe(r):
+              provider,model,url=r
+              data={'model':model,'messages':[{'role':'system','content':'Du spielst die fiktive Schülerin Mina der Klasse 7B. Antworte nur als JSON: {"replies":[{"name":"Mina","text":"Antwort"}],"hands":[]}. Kurze natürliche Antwort auf Deutsch.'},{'role':'user','content':'Mina, wie viel sind 25 Prozent von 80 Euro? Erkläre kurz.'}],'max_tokens':600,'temperature':0.75,'stream':False}
+              headers={'Content-Type':'application/json'}
+              if provider=='OVHcloud':data['reasoning_effort']='low'
+              if provider=='AI Horde':headers['Authorization']='Bearer 0000000000'
+              try:
+                  req=urllib.request.Request(url,data=json.dumps(data).encode(),headers=headers)
+                  with urllib.request.urlopen(req,timeout=25) as f:
+                      answer=json.load(f)
+                      msg=answer['choices'][0]['message']['content']
+                      return {'provider':provider,'model':model,'ok':bool(msg),'reply':msg}
+              except urllib.error.HTTPError as e:return {'provider':provider,'model':model,'status':e.code,'error':e.read(400).decode(errors='replace')}
+              except Exception as e:return {'provider':provider,'model':model,'error':str(e)}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+              for result in ex.map(probe,routes):
+                  print('LIVE_RESULT '+json.dumps(result,ensure_ascii=False),flush=True)
+          PY
