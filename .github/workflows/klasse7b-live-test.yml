@@ -1,17 +1,42 @@
-name: Download open source speech engine
+name: v056 live classroom dialogue
 on:
   push:
     branches: [klasse7b-live-test]
 permissions:
   contents: read
 jobs:
-  fetch:
+  dialogue:
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
-      - run: |
-          curl -fL --max-time 25 'https://www.masswerk.at/mespeak/mespeak_1-9-7-1.zip' -o mespeak-original.zip
-          unzip -l mespeak-original.zip | head -55
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mespeak-original
-          path: mespeak-original.zip
+      - name: Real free AI classroom interactions
+        run: |
+          python - <<'PY'
+          import urllib.request,json,concurrent.futures
+          K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
+          B='https://blockrun.ai/api/v1/chat/completions'
+          routes=[(K,'kilo-auto/free'),(B,'nvidia/minimax-m3.1-flash'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
+          prompts=[
+            ('mina','Mina','Mina, was bedeutet Prozent eigentlich?'),
+            ('emir','Emir','Emir, wie viel sind 25 Prozent von 80 Euro?'),
+            ('noah','Noah','Noah, ein Pullover kostet 80 Euro. Er wird um 25 Prozent reduziert. Was kostet er danach?'),
+            ('lotta','Lotta','Lotta, kannst du Noahs Rechnung erklären?'),
+            ('aylin','Aylin','Aylin, hast du noch eine Frage zur Prozentrechnung?'),
+            ('mina2','Mina','Mina, wann begegnet dir Prozentrechnung im Alltag?'),
+            ('project','Mina','Erstelle eine kurze Präsentation über Prozentrechnung mit drei Folien: Bedeutung, Rabattbeispiel, Alltag.')]
+          def get(item):
+              key,name,prompt=item
+              system=('Du bist die fiktive Schülerin Mina, Klasse 7. Gib nur ein JSON-Objekt mit title, slides (Array aus title, lines (Array von Strings), note (String)), code (leerer String). Drei kurze inhaltlich korrekte Folien.' if key=='project' else 'Du bist '+name+', fiktiver Schüler bzw. Schülerin in Klasse 7. Sprich natürlich und kurz, wie ein Teenager. Gib nur JSON im Format {"replies":[{"name":"'+name+'","text":"deine tatsächliche Antwort"}],"hands":[]}.')
+              for url,model in routes:
+                  try:
+                      req=urllib.request.Request(url,data=json.dumps({'model':model,'messages':[{'role':'system','content':system},{'role':'user','content':prompt}],'max_tokens':600,'temperature':.65,'stream':False}).encode(),headers={'Content-Type':'application/json'})
+                      with urllib.request.urlopen(req,timeout=10) as f: content=json.load(f)['choices'][0]['message']['content']
+                      obj=json.loads(content[content.index('{'):content.rindex('}')+1])
+                      if key=='project': assert len(obj['slides'])>=2
+                      else: assert any(r['name']==name and len(r['text'])>8 and 'tatsächliche Antwort' not in r['text'] for r in obj['replies'])
+                      return {'key':key,'model':model,'content':obj}
+                  except Exception: pass
+              return {'key':key,'error':'all failed'}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+              for result in ex.map(get,prompts):print('DEMO056 '+json.dumps(result,ensure_ascii=False),flush=True)
+          PY
