@@ -1,42 +1,38 @@
-name: v057 age appropriate classroom dialogue
+name: v060 actual live AI gameplay capture
 on:
   push:
     branches: [klasse7b-live-test]
 permissions:
   contents: read
 jobs:
-  dialogue:
+  capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 8
     steps:
-      - name: Test shorter age appropriate student replies
+      - uses: actions/checkout@v4
+      - name: Prepare browser and original voice engine
         run: |
-          python - <<'PY'
-          import urllib.request,json,concurrent.futures
-          K='https://ai-gateway.kilo.ai/api/v1/chat/completions'
-          B='https://blockrun.ai/api/v1/chat/completions'
-          routes=[(K,'kilo-auto/free'),(B,'nvidia/minimax-m3.1-flash'),(B,'nvidia/nemotron-3.5-lightning'),(B,'stepfun/step-5-preview'),(K,'nvidia/nemotron-3.5-lightning:free'),(B,'nvidia/nemotron-3-super-120b')]
-          prompts=[
-            ('mina','Mina','Mina, was bedeutet Prozent eigentlich?'),
-            ('emir','Emir','Emir, wie viel sind 25 Prozent von 80 Euro?'),
-            ('noah','Noah','Noah, ein Pullover kostet 80 Euro. Er wird um 25 Prozent reduziert. Was kostet er danach?'),
-            ('lotta','Lotta','Lotta, kannst du Noahs Rechnung erklären?'),
-            ('aylin','Aylin','Aylin, hast du noch eine Frage zur Prozentrechnung?'),
-            ('mina2','Mina','Mina, wann begegnet dir Prozentrechnung im Alltag?'),
-            ('project','Mina','Erstelle eine kurze Präsentation über Prozentrechnung mit drei Folien: Bedeutung, Rabattbeispiel, Alltag.')]
-          def get(item):
-              key,name,prompt=item
-              system=('Du bist die fiktive Schülerin Mina, Klasse 7. Gib nur ein JSON-Objekt mit title, slides (Array aus title, lines (Array von Strings), note (String)), code (leerer String). Drei kurze inhaltlich korrekte Folien.' if key=='project' else 'Du bist '+name+', fiktiver Schüler bzw. Schülerin in Klasse 7. Du bist 12 oder 13 Jahre alt. Antworte wie ein echter Siebtklässler im Unterricht, meist 3–12 Wörter, höchstens zwei kurze Sätze. Keine Etymologie, keine Lexikondefinitionen, keine ungefragten Beispiele oder erzwungene Jugendsprache. Du darfst zögern, fragen oder dich irren. Gib nur JSON im Format {"replies":[{"name":"'+name+'","text":"deine tatsächliche Antwort"}],"hands":[]}.')
-              for url,model in routes:
-                  try:
-                      req=urllib.request.Request(url,data=json.dumps({'model':model,'messages':[{'role':'system','content':system},{'role':'user','content':prompt}],'max_tokens':600,'temperature':.65,'stream':False}).encode(),headers={'Content-Type':'application/json'})
-                      with urllib.request.urlopen(req,timeout=5) as f: content=json.load(f)['choices'][0]['message']['content']
-                      obj=json.loads(content[content.index('{'):content.rindex('}')+1])
-                      if key=='project': assert len(obj['slides'])>=2
-                      else: assert any(r['name']==name and len(r['text'])>8 and 'tatsächliche Antwort' not in r['text'] for r in obj['replies'])
-                      return {'key':key,'model':model,'content':obj}
-                  except Exception: pass
-              return {'key':key,'error':'all failed'}
-          with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-              for result in ex.map(get,prompts):print('DEMO057 '+json.dumps(result,ensure_ascii=False),flush=True)
-          PY
+          python -m pip install playwright
+          curl -fL --retry 2 --max-time 25 'https://www.masswerk.at/mespeak/mespeak_1-9-7-1.zip' -o mespeak-original.zip
+          command -v google-chrome
+          command -v ffmpeg
+          command -v Xvfb
+          if ! command -v pulseaudio >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio; fi
+          pulseaudio --start --exit-idle-time=-1 || true
+          pactl load-module module-null-sink sink_name=game || true
+          pactl set-default-sink game || true
+      - name: Record actual game and live AI traffic
+        env:
+          PULSE_SINK: game
+        run: |
+          xvfb-run -a -s '-screen 0 1280x720x24 -ac' python -u capture060.py
+          ffprobe -v error -show_entries format=duration,size:stream=codec_type,codec_name -of json gameplay-live.mp4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v060-live-gameplay
+          path: |
+            gameplay-live.mp4
+            live-audit.json
+            capture-log.json
+          if-no-files-found: warn
