@@ -15,9 +15,10 @@ jobs:
           python -m pip install playwright
           curl -fL --retry 2 --max-time 25 'https://www.masswerk.at/mespeak/mespeak_1-9-7-1.zip' -o mespeak-original.zip
           command -v google-chrome
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg xvfb xauth pulseaudio
           command -v ffmpeg
           command -v Xvfb
-          if ! command -v pulseaudio >/dev/null; then sudo apt-get update -qq && sudo apt-get install -y -qq pulseaudio; fi
           pulseaudio --start --exit-idle-time=-1 || true
           pactl load-module module-null-sink sink_name=game || true
           pactl set-default-sink game || true
