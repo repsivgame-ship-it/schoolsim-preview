@@ -1,4 +1,4 @@
-name: v056 live classroom dialogue
+name: v057 age appropriate classroom dialogue
 on:
   push:
     branches: [klasse7b-live-test]
@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Real free AI classroom interactions
+      - name: Test shorter age appropriate student replies
         run: |
           python - <<'PY'
           import urllib.request,json,concurrent.futures
@@ -26,11 +26,11 @@ jobs:
             ('project','Mina','Erstelle eine kurze Präsentation über Prozentrechnung mit drei Folien: Bedeutung, Rabattbeispiel, Alltag.')]
           def get(item):
               key,name,prompt=item
-              system=('Du bist die fiktive Schülerin Mina, Klasse 7. Gib nur ein JSON-Objekt mit title, slides (Array aus title, lines (Array von Strings), note (String)), code (leerer String). Drei kurze inhaltlich korrekte Folien.' if key=='project' else 'Du bist '+name+', fiktiver Schüler bzw. Schülerin in Klasse 7. Sprich natürlich und kurz, wie ein Teenager. Gib nur JSON im Format {"replies":[{"name":"'+name+'","text":"deine tatsächliche Antwort"}],"hands":[]}.')
+              system=('Du bist die fiktive Schülerin Mina, Klasse 7. Gib nur ein JSON-Objekt mit title, slides (Array aus title, lines (Array von Strings), note (String)), code (leerer String). Drei kurze inhaltlich korrekte Folien.' if key=='project' else 'Du bist '+name+', fiktiver Schüler bzw. Schülerin in Klasse 7. Du bist 12 oder 13 Jahre alt. Antworte wie ein echter Siebtklässler im Unterricht, meist 3–12 Wörter, höchstens zwei kurze Sätze. Keine Etymologie, keine Lexikondefinitionen, keine ungefragten Beispiele oder erzwungene Jugendsprache. Du darfst zögern, fragen oder dich irren. Gib nur JSON im Format {"replies":[{"name":"'+name+'","text":"deine tatsächliche Antwort"}],"hands":[]}.')
               for url,model in routes:
                   try:
                       req=urllib.request.Request(url,data=json.dumps({'model':model,'messages':[{'role':'system','content':system},{'role':'user','content':prompt}],'max_tokens':600,'temperature':.65,'stream':False}).encode(),headers={'Content-Type':'application/json'})
-                      with urllib.request.urlopen(req,timeout=10) as f: content=json.load(f)['choices'][0]['message']['content']
+                      with urllib.request.urlopen(req,timeout=5) as f: content=json.load(f)['choices'][0]['message']['content']
                       obj=json.loads(content[content.index('{'):content.rindex('}')+1])
                       if key=='project': assert len(obj['slides'])>=2
                       else: assert any(r['name']==name and len(r['text'])>8 and 'tatsächliche Antwort' not in r['text'] for r in obj['replies'])
@@ -38,5 +38,5 @@ jobs:
                   except Exception: pass
               return {'key':key,'error':'all failed'}
           with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
-              for result in ex.map(get,prompts):print('DEMO056 '+json.dumps(result,ensure_ascii=False),flush=True)
+              for result in ex.map(get,prompts):print('DEMO057 '+json.dumps(result,ensure_ascii=False),flush=True)
           PY
