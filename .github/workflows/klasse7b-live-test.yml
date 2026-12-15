@@ -1,19 +1,17 @@
-name: Retrieve original public classroom sound
+name: Download open source speech engine
 on:
   push:
     branches: [klasse7b-live-test]
 permissions:
   contents: read
 jobs:
-  retrieve:
+  fetch:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          mkdir -p audio
-          curl -fL --retry 2 -A 'SchoolSim classroom audio project' 'https://upload.wikimedia.org/wikipedia/commons/1/10/Ambient_classroom_mono.ogg' -o audio/classroom.ogg
-          sha1sum audio/classroom.ogg
-          file audio/classroom.ogg
+          curl -fL --max-time 25 'https://www.masswerk.at/mespeak/mespeak_1-9-7-1.zip' -o mespeak-original.zip
+          unzip -l mespeak-original.zip | head -55
       - uses: actions/upload-artifact@v4
         with:
-          name: classroom-original
-          path: audio/
+          name: mespeak-original
+          path: mespeak-original.zip
