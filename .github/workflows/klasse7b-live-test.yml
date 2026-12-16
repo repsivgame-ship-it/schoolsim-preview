@@ -1,4 +1,4 @@
-name: v065 history and student camera gameplay
+name: v066 live learning and LENQ AI
 on:
   push:
     branches: [klasse7b-live-test]
@@ -26,19 +26,16 @@ jobs:
         env:
           PULSE_SINK: game
         run: |
-          xvfb-run -a -s '-screen 0 1280x720x24 -ac' python -u capture065.py
+          xvfb-run -a -s '-screen 0 1280x720x24 -ac' python -u verify066_learning.py
           ffmpeg -i gameplay-live.mp4 -af volumedetect -vn -f null - 2>&1 | tail -12
           ffprobe -v error -show_entries format=duration,size:stream=codec_type,codec_name -of json gameplay-live.mp4
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: v065-live-gameplay
+          name: v066-live-learning
           path: |
             gameplay-live.mp4
             live-audit.json
             capture-log.json
             index.html
-            patch065.py
-            extension065.js
-            Gruppe-*.webm
           if-no-files-found: warn
