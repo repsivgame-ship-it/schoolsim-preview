@@ -7,6 +7,8 @@ def patch065(s):
   if a not in s: raise RuntimeError('missing '+a[:120])
   s=s.replace(a,b,n)
  s=s.replace('v0.6.4','v0.6.5')
+ s=s.replace("const oldMsg=msg;msg=function(role,text){oldMsg(role,text);","const oldMsg=msg;msg=function(role,text,source){oldMsg(role,text,source);")
+ s=s.replace("' Lernstand: '+schoolLevels[k].slice(1,7).join(', ')+'.'","' Lernstand: '+schoolLevels[k].slice(1,7).join(', ')+'.'+(typeof state!=='undefined'&&state.career060?.intro065?.topic===state.topic?' WICHTIG: Thema im Unterricht neu. Vor der ersten Tafelanschrift keinerlei Fachwissen. Behaupte nicht, es bereits im Unterricht gelernt zu haben. Nachher nur Unterrichtsmaterial und besprochene Inhalte verwenden.':'')")
  rep("return {title:a.title.slice(0,150),slides,code:","return {title:a.title.slice(0,150),style:['schulheft','minimal','bunt','zeitung','skizze','klassisch','collage'].includes(a.style)?a.style:'klassisch',slides,code:")
  rep("Gib ausschließlich JSON mit title, slides (Array aus title, lines als String-Array, note als gesprochener Text)","Wähle individuell ein passendes Layout (style: schulheft, minimal, bunt, zeitung, skizze, klassisch, collage). Befolge ausdrückliche Gestaltungsanweisungen. Gib ausschließlich JSON mit title, style, slides (Array aus title, lines als String-Array, note als gesprochener Text)")
  rep("p.artifact=result.value;p.source='Online-KI';","p.artifact=result.value;if(/handschrift|mit der hand|ins heft/i.test(p.instruction))p.artifact.style='schulheft';p.source='Online-KI';")
