@@ -120,7 +120,7 @@ with sync_playwright() as pw:
   page.locator('#quickLevel060').select_option('9')
   page.locator('#quickCount060').fill('6')
   page.locator('#quickNew060').click()
-  page.locator('#startOffline').click()
+  page.locator('#startWithAudio').click()
   return ev('profiles.length===6 && state.gameMode==="offline"')
  step('Start, Klassenstufe, 6 individuelle Schüler',start)
  step('Klassenzimmer',lambda: verify('document.querySelector("svg")!==null && presentIds().length>0'))
