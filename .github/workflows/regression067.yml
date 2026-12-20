@@ -1,0 +1,25 @@
+name: Klasse7B v067 regression
+on:
+  push:
+    branches: [klasse7b-v067-regression]
+    paths: ['verify067_regression.py', '.github/workflows/regression067.yml']
+  workflow_dispatch:
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          python -m pip install playwright
+          which google-chrome
+      - run: python verify067_regression.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: klasse7b-v067-regression
+          path: |
+            regression-result.json
+            live-audit.json
+            regression-*.png
+            regression-video/
